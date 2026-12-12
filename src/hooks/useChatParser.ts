@@ -1,0 +1,132 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ParseResult, WorkerRequest, WorkerResponse } from "../types/chat";
+
+export interface UseChatParser {
+  parseFile: (file: File) => void;
+  parseText: (text: string, sourceName?: string) => void;
+  reset: () => void;
+  isParsing: boolean;
+  result: ParseResult | null;
+  error: string | null;
+}
+
+interface PendingRequest {
+  request: WorkerRequest;
+  /**
+   * Only set for PARSE_TEXT — the locked worker contract hardcodes
+   * "Pasted text" as sourceName, so the hook re-labels the result instead.
+   */
+  sourceName: string | null;
+}
+
+/**
+ * Owns the `chatParser.worker.ts` Web Worker lifecycle.
+ *
+ * The worker message contract is locked in `context/architecture.md` and
+ * carries no request id, so staleness is guarded hook-side instead: requests
+ * are serialized (at most one in flight, latest wins in the queue) and
+ * `reset()` marks any in-flight response to be discarded when it arrives.
+ */
+export function useChatParser(): UseChatParser {
+  const workerRef = useRef<Worker | null>(null);
+  const inFlightRef = useRef(false);
+  const discardNextRef = useRef(false);
+  const queuedRef = useRef<PendingRequest | null>(null);
+  const inFlightSourceNameRef = useRef<string | null>(null);
+
+  const [isParsing, setIsParsing] = useState(false);
+  const [result, setResult] = useState<ParseResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const dispatch = useCallback((worker: Worker, pending: PendingRequest) => {
+    inFlightRef.current = true;
+    inFlightSourceNameRef.current = pending.sourceName;
+    setIsParsing(true);
+    setError(null);
+    worker.postMessage(pending.request);
+  }, []);
+
+  const send = useCallback(
+    (pending: PendingRequest) => {
+      const worker = workerRef.current;
+      if (!worker) return;
+      if (inFlightRef.current) {
+        queuedRef.current = pending; // latest wins
+        return;
+      }
+      dispatch(worker, pending);
+    },
+    [dispatch],
+  );
+
+  useEffect(() => {
+    const worker = new Worker(new URL("../workers/chatParser.worker.ts", import.meta.url), {
+      type: "module",
+    });
+    workerRef.current = worker;
+
+    worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
+      const response = event.data;
+      const sourceName = inFlightSourceNameRef.current;
+      inFlightRef.current = false;
+      inFlightSourceNameRef.current = null;
+
+      const stale = discardNextRef.current;
+      discardNextRef.current = false;
+      if (!stale) {
+        if (response.type === "RESULT") {
+          setResult(sourceName ? { ...response.result, sourceName } : response.result);
+          setError(null);
+        } else {
+          setResult(null);
+          setError(response.message);
+        }
+      }
+      setIsParsing(false);
+
+      const next = queuedRef.current;
+      queuedRef.current = null;
+      if (next) dispatch(worker, next);
+    };
+
+    worker.onerror = (event: ErrorEvent) => {
+      inFlightRef.current = false;
+      inFlightSourceNameRef.current = null;
+      setIsParsing(false);
+      setResult(null);
+      setError(event.message || "The parser worker failed unexpectedly.");
+    };
+
+    return () => {
+      worker.terminate();
+      workerRef.current = null;
+      inFlightRef.current = false;
+      queuedRef.current = null;
+    };
+  }, [dispatch]);
+
+  const parseFile = useCallback(
+    (file: File) => {
+      send({ request: { type: "PARSE_FILE", file }, sourceName: null });
+    },
+    [send],
+  );
+
+  const parseText = useCallback(
+    (text: string, sourceName?: string) => {
+      send({ request: { type: "PARSE_TEXT", text }, sourceName: sourceName ?? null });
+    },
+    [send],
+  );
+
+  const reset = useCallback(() => {
+    queuedRef.current = null;
+    inFlightSourceNameRef.current = null;
+    if (inFlightRef.current) discardNextRef.current = true; // drop the late response
+    setResult(null);
+    setError(null);
+    setIsParsing(false);
+  }, []);
+
+  return { parseFile, parseText, reset, isParsing, result, error };
+}

@@ -1,0 +1,231 @@
+import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { AlertTriangle, ChevronDown, CloudUpload, FileText, Link2, Loader2, Sparkles } from "lucide-react";
+import { APP_TAGLINE } from "../core/constants";
+import { SAMPLE_CHAT_TEXT } from "../core/sampleChat";
+import { CARD, FOCUS_RING, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./classes";
+
+interface BeforeDropViewProps {
+  onParseFile: (file: File) => void;
+  onParseText: (text: string, sourceName?: string) => void;
+  onTrySample: () => void;
+  isParsing: boolean;
+  error: string | null;
+}
+
+type Tab = "file" | "text";
+
+const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
+  { id: "file", label: "Drop File (.txt / .zip)" },
+  { id: "text", label: "Paste Chat Text" },
+];
+
+export default function BeforeDropView({
+  onParseFile,
+  onParseText,
+  onTrySample,
+  isParsing,
+  error,
+}: BeforeDropViewProps) {
+  const [tab, setTab] = useState<Tab>("file");
+  const [isDragging, setIsDragging] = useState(false);
+  const [text, setText] = useState("");
+  const [guideOpen, setGuideOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const openPicker = () => fileInputRef.current?.click();
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) onParseFile(file);
+    event.target.value = ""; // allow re-picking the same file
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsDragging(false);
+    const file = event.dataTransfer.files?.[0];
+    if (file) onParseFile(file);
+  };
+
+  const tabButton = (id: Tab, label: string) => {
+    const isActive = tab === id;
+    return (
+      <button
+        key={id}
+        type="button"
+        role="tab"
+        aria-selected={isActive}
+        onClick={() => setTab(id)}
+        className={`px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent sm:px-4 sm:text-sm ${
+          isActive ? "bevel border border-hairline bg-card text-ink" : "text-muted hover:text-secondary"
+        }`}
+      >
+        {label}
+      </button>
+    );
+  };
+
+  return (
+    <div>
+      <h1 className="text-center text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+        WhatsApp Chat Link Extractor &amp; URL Cleaner
+      </h1>
+      <p className="mx-auto mt-2 max-w-xl text-center text-sm text-secondary sm:text-base">
+        {APP_TAGLINE}
+      </p>
+
+      <div className="mt-6 flex justify-center">
+        <div
+          className="inline-flex max-w-full flex-wrap justify-center gap-1 border border-hairline bg-subtle p-1"
+          role="tablist"
+          aria-label="Input method"
+        >
+          {TABS.map((t) => tabButton(t.id, t.label))}
+        </div>
+      </div>
+
+      {tab === "file" ? (
+        <div className={`${CARD} mt-4 p-4 sm:p-6`}>
+          <div
+            onDragOver={(event) => {
+              event.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+            className={`flex flex-col items-center justify-center gap-3 border border-dashed px-6 py-10 text-center transition-colors ${
+              isDragging ? "border-ink bg-subtle" : "border-strong hover:bg-subtle"
+            }`}
+          >
+            <CloudUpload aria-hidden="true" className="h-8 w-8 text-muted" />
+            <p className="text-sm text-secondary">Drag &amp; drop your WhatsApp export here</p>
+            <p className="font-mono text-[11px] uppercase tracking-wider text-muted">
+              .txt or .zip — never leaves this device
+            </p>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={openPicker}
+                disabled={isParsing}
+                className={PRIMARY_BUTTON}
+              >
+                <FileText aria-hidden="true" className="h-4 w-4" />
+                Choose File
+              </button>
+              <button
+                type="button"
+                onClick={onTrySample}
+                disabled={isParsing}
+                className={SECONDARY_BUTTON}
+              >
+                <Sparkles aria-hidden="true" className="h-4 w-4" />
+                Try Sample Chat
+              </button>
+            </div>
+          </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".txt,.zip"
+            className="hidden"
+            aria-label="Choose a .txt or .zip WhatsApp export"
+            onChange={handleFileChange}
+          />
+          <p className="mt-4 text-center font-mono text-[11px] uppercase tracking-wider text-muted">
+            &lt;= 50 MB uncompressed · max 5 .txt files · zero uploads
+          </p>
+        </div>
+      ) : (
+        <div className={`${CARD} mt-4 p-4 sm:p-6`}>
+          <label htmlFor="chat-text" className="text-sm font-medium text-ink">
+            Paste your WhatsApp chat text
+          </label>
+          <textarea
+            id="chat-text"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            rows={10}
+            spellCheck={false}
+            placeholder="01/12/2026, 09:03 - Maya: check this https://youtu.be/dQw4w9WgXcQ"
+            className={`mt-2 w-full resize-y border border-hairline bg-card p-3 font-mono text-xs text-url placeholder:text-muted ${FOCUS_RING}`}
+          />
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className={PRIMARY_BUTTON}
+              disabled={isParsing || text.trim() === ""}
+              onClick={() => onParseText(text, "Pasted text")}
+            >
+              <Link2 aria-hidden="true" className="h-4 w-4" />
+              Extract Links
+            </button>
+            <button
+              type="button"
+              className={SECONDARY_BUTTON}
+              disabled={isParsing}
+              onClick={() => setText(SAMPLE_CHAT_TEXT)}
+            >
+              Fill with sample text
+            </button>
+          </div>
+        </div>
+      )}
+
+      {isParsing && (
+        <div className="mt-4 flex items-center justify-center gap-2 text-sm text-secondary" role="status">
+          <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+          Parsing locally — zero uploads…
+        </div>
+      )}
+      {error && (
+        <div
+          role="alert"
+          className="mt-4 flex items-start gap-2 border border-strong bg-subtle px-3 py-2 text-sm text-secondary"
+        >
+          <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+          <span className="break-words">{error}</span>
+        </div>
+      )}
+
+      <div className={`${CARD} mt-4`}>
+        <button
+          type="button"
+          onClick={() => setGuideOpen((open) => !open)}
+          aria-expanded={guideOpen}
+          className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium text-secondary hover:bg-subtle ${FOCUS_RING}`}
+        >
+          <span>How to export a WhatsApp chat (Without Media)</span>
+          <ChevronDown
+            aria-hidden="true"
+            className={`h-4 w-4 shrink-0 transition-transform ${guideOpen ? "rotate-180" : ""}`}
+          />
+        </button>
+        {guideOpen && (
+          <div className="space-y-4 border-t border-hairline px-4 py-4 text-sm text-secondary">
+            <div>
+              <p className="font-medium text-ink">Android</p>
+              <ol className="mt-1 list-decimal space-y-1 pl-5">
+                <li>Open the chat → ⋮ menu → More → Export chat.</li>
+                <li>
+                  Choose Without Media — WhatsApp saves a <span className="font-mono text-xs">.txt</span>{" "}
+                  file (a <span className="font-mono text-xs">.zip</span> is also accepted).
+                </li>
+                <li>Drop that file above — everything is parsed in your browser.</li>
+              </ol>
+            </div>
+            <div>
+              <p className="font-medium text-ink">iPhone</p>
+              <ol className="mt-1 list-decimal space-y-1 pl-5">
+                <li>Open the chat → tap the contact name at the top → scroll down → Export Chat.</li>
+                <li>
+                  Choose Without Media and save the <span className="font-mono text-xs">.txt</span> file.
+                </li>
+                <li>Drop that file above — nothing is uploaded anywhere.</li>
+              </ol>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

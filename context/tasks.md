@@ -8,7 +8,8 @@
   - Verification status: PASS — `npx tsc --noEmit`, `npm run lint`, `npm run test` (1/1), `npm run build` all exit 0; `dist/_headers` emitted; fonts self-hosted as local woff2 (zero external requests).
 - [x] **M2 — Core Engine + Web Worker + Golden Vitest Suite.** Parser, cleaner, dedupe, categorizer, CSV/Bookmarks exporters, Zip Bomb guard — all unit-tested green before UI wiring.
   - Verification status: PASS — `npx tsc --noEmit`, `npm run lint`, `npm run test` (79/79 across 7 files), `npm run build` all exit 0.
-- [ ] **M3 — 60-30-10 Craft UI.** `Before Drop` / `After Drop` states, Light/Dark theme, mobile 375px parity, Sample Chat, exports wired.
+- [x] **M3 — 60-30-10 Craft UI.** `Before Drop` / `After Drop` states, Light/Dark theme, mobile 375px parity, Sample Chat, exports wired.
+  - Verification status: PASS — all 4 commands green; 375px harness (before/after drop, light/dark, file+paste tabs) confirms zero horizontal overflow (`docScrollWidth === innerWidth`), sample chat parsed via Web Worker (stat cards 58/3/23/11, 10 category pills with counts, Load More pagination 50→116 links), zero external network requests (only same-origin static assets), CSP headers served.
 - [ ] **M4 — Final QA, Security Audit, Production Build & Cloudflare Pages Deployment Verification.** All 4 verification commands green; CSP headers verified live; zero network requests confirmed.
 
 ## Decisions & Gotchas Log
@@ -20,3 +21,6 @@
 - 2026-12-12 | Tracking-param denylist = si, fbclid, igsh, ref, gclid, gbraid, wbraid, yclid, msclkid, mc_cid, mc_eid + `utm_*` prefix; `v=` and `list=` explicitly preserved | Locked by spec.md (YouTube playlist links must survive dedupe) | Revisit only when human updates spec.md.
 - 2026-12-12 | Zip Bomb guard checks BOTH declared metadata size and actual decompressed bytes (jszip types hide `_data.uncompressedSize`, read defensively) | spec.md requires both checks; lying zip metadata must still be caught | Revisit if jszip exposes typed uncompressedSize.
 - 2026-12-12 | Worker scope typed via local structural interface instead of lib.webworker | TS 6 DOM lib no longer ships DedicatedWorkerGlobalScope; avoids DOM/WebWorker lib conflicts | Revisit if tsconfig lib set changes.
+- 2026-12-12 | useChatParser hook guards stale responses without request IDs by serializing queue (latest wins) and `reset()` flipping a discard flag | Worker contract in architecture.md carries no request id; hook-side staleness guard avoids race when user rapidly clicks Try Sample / Parse Text / Paste | Revisit if worker contract is extended.
+- 2026-12-12 | AfterDropView pagination uses a filter-keyed count instead of an effect-driven `setVisibleCount` | React Hooks v7 `set-state-in-effect` rule flags synchronous setState in effect; derived state via filterKey + paging object avoids the lint | Revisit if effect rules change.
+- 2026-12-12 | Theme persistence uses `try/catch` around localStorage read/write (private mode / CSP-safe) | applyStoredTheme runs before React mounts to avoid dark-mode flash; CSP `default-src 'self'` blocks inline scripts | Revisit if storage policy changes.

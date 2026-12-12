@@ -2,6 +2,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App";
+import { applyStoredTheme } from "./hooks/useTheme";
+
+// Apply the persisted theme before first paint (no inline script — CSP blocks one).
+applyStoredTheme();
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {

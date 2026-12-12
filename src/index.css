@@ -40,6 +40,18 @@
 }
 
 @layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  html {
+    @apply bg-canvas;
+  }
+
   body {
     @apply bg-canvas font-sans text-ink antialiased;
   }
