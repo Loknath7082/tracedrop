@@ -1,0 +1,16 @@
+# TraceDrop — Tasks & Milestones
+
+## Milestones
+
+- [x] **M0 — Repo Init & 5-File Spec Lock.** `git init` done; `.gitignore`, `AGENTS.md`, `context/spec.md`, `context/design.md`, `context/architecture.md`, `context/tasks.md` created and verified (zero references to any prior project name).
+  - Verification status: PASS — all 6 files exist; content scan clean.
+- [ ] **M1 — Project Scaffold.** Vite + React + TS (`strict: true`) + Tailwind CSS v4 + `lucide-react` + `jszip` + Vitest + ESLint + `public/_headers`.
+- [ ] **M2 — Core Engine + Web Worker + Golden Vitest Suite.** Parser, cleaner, dedupe, categorizer, CSV/Bookmarks exporters, Zip Bomb guard — all unit-tested green before UI wiring.
+- [ ] **M3 — 60-30-10 Craft UI.** `Before Drop` / `After Drop` states, Light/Dark theme, mobile 375px parity, Sample Chat, exports wired.
+- [ ] **M4 — Final QA, Security Audit, Production Build & Cloudflare Pages Deployment Verification.** All 4 verification commands green; CSP headers verified live; zero network requests confirmed.
+
+## Decisions & Gotchas Log
+
+> Append-only. Never edit or delete past entries. Log a 1–2 line reason/fix for package choices or non-trivial bug fixes.
+
+- 2026-12-12 — Locked brand **TraceDrop** and the 60-30-10 luxury craft palette (Warm Pearl light / Deep Obsidian dark, Burnt Amber accent restricted to 2–3 tiny spots); all prior project naming is retired and must never appear in any file.
