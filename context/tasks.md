@@ -12,7 +12,8 @@
   - Verification status: PASS — all 4 commands green; 375px harness (before/after drop, light/dark, file+paste tabs) confirms zero horizontal overflow (`docScrollWidth === innerWidth`), sample chat parsed via Web Worker (stat cards 58/3/23/11, 10 category pills with counts, Load More pagination 50→116 links), zero external network requests (only same-origin static assets), CSP headers served.
 - [x] **M3.5 — Merge Multiple Chat Files.** Cross-file dedupe, source attribution, combined Zip Bomb guard, Add Another Chat flow, CSV Source column.
   - Verification status: PASS — all 4 commands green; 93 tests pass (14 new merge tests); combined guard enforces ≤5 .txt sources / ≤50 MB across all merged files; cross-file canonical dedupe (YouTube ID, IG shortcode, normalized URL) with sourceFile per link; CSV Source column with formula-injection escaping for malicious filenames; Add Another Chat button merges incrementally via Web Worker.
-- [ ] **M4 — Final QA, Security Audit, Production Build & Cloudflare Pages Deployment Verification.** All 4 verification commands green; CSP headers verified live; zero network requests confirmed.
+- [x] **M4 — Final QA, Security Audit, Production Build & Cloudflare Pages Deployment Verification.** All 4 verification commands green; CSP headers verified live; zero network requests confirmed.
+  - Verification status: PASS — all 4 commands green; 93 tests pass; security audit clean (0 forbidden patterns in src/, 0 external links without proper rel, dist/_headers CSP correct, 0 external font/CDN URLs in dist/); `wrangler.jsonc` created for dual Cloudflare Workers Static Assets + Pages compatibility; `README.md` created with full project docs.
 
 ## Decisions & Gotchas Log
 
@@ -30,3 +31,4 @@
 - 2026-12-12 | parseMultipleChats runs single linear pass with shared `seen` Set for cross-file canonical dedupe | YouTube ID / IG shortcode / normalized URL dedupe works across file boundaries; sourceFile attributed per link without extra memory | Revisit if chat volume grows beyond linear scan feasibility.
 - 2026-12-12 | CSV Source column formula-injection escapes filenames too (e.g., =cmd.txt → '=cmd.txt) | Security control #4 applies to all cells, including the new Source column | Revisit if CSV spec changes.
 - 2026-12-12 | Add Another Chat uses same addFiles hook path; BeforeDropView input now `multiple` | UI stays minimal — no extra modals; merge is incremental via worker re-parse | Revisit if user wants per-source stats breakdown.
+- 2026-12-12 | `wrangler.jsonc` at repo root for dual Cloudflare Workers Static Assets + Pages compatibility | Single config serves both deploy targets; `assets.directory: "./dist"` points to Vite output; `compatibility_date` locks runtime behavior | Revisit if Cloudflare deprecates Static Assets or changes compatibility dates.
