@@ -1,0 +1,50 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Light (Warm Pearl) — 60-30-10 luxury craft */
+  --color-canvas: #f6f5f2;
+  --color-card: #ffffff;
+  --color-subtle: #eeede8;
+  --color-hairline: #e2e0d8;
+  --color-strong: #c9c6bc;
+  --color-bevel: #dcdad1;
+  --color-ink: #0e1311;
+  --color-url: #1f2623;
+  --color-secondary: #555b57;
+  --color-muted: #7c827e;
+  --color-accent: #b45309;
+}
+
+.dark {
+  /* Dark (Deep Obsidian) — 60-30-10 luxury craft */
+  --color-canvas: #0a0c0b;
+  --color-card: #141817;
+  --color-subtle: #1b201e;
+  --color-hairline: #232927;
+  --color-strong: #363f3c;
+  --color-bevel: #050606;
+  --color-ink: #f5f7f6;
+  --color-url: #e3e7e5;
+  --color-secondary: #9aa39e;
+  --color-muted: #6c7570;
+  --color-accent: #d97706;
+}
+
+@utility bevel {
+  box-shadow: 0 2px 0 0 var(--color-bevel);
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+}
