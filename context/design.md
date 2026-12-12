@@ -36,7 +36,7 @@
 
 ### Primary Controls
 
-`Choose File`, `Extract Links`, `Copy All`, and the active category pill: **solid matte ink-black** (`#0E1311` Light / `#F5F7F6` Dark). **Zero colored buttons.**
+`Choose File`, `Extract Links`, `Copy {N} Links`, and the active category pill: **solid matte ink-black** (`#0E1311` Light / `#F5F7F6` Dark). **Zero colored buttons.**
 
 ### Accent
 
@@ -55,6 +55,10 @@
 
 - Crisp `1px` borders + subtle **physical bottom bevel** (`box-shadow: 0 2px 0 0 var(--bevel)`).
 - **Zero blurry drop shadows.**
+- **Subtle craft border radii** (M4.6):
+  - `rounded-xl` (12px): Dropzone card, Export Guide card, LinkList container.
+  - `rounded-lg` (8px): Stat cards, Buttons (primary/secondary/icon), Inputs (textarea, search), Segmented tabs.
+  - `rounded-full`: Category pills (All + category filters).
 
 ## Layout States
 
@@ -64,13 +68,14 @@
 - The Dropzone card is the hero centerpiece.
 - Zero decorative hero images.
 - Collapsible export guide (Android & iPhone, "Without Media").
+- **Quiet demo link** centered below Dropzone: `See how it works (Demo) →` (plain text, no icon, triggers built-in sample chat). Removed the boxed `Try Sample Chat` button with Sparkles icon from the dropzone to eliminate visual competition.
 
 ### After Drop
 
-- Source meta + export actions (CSV / Bookmarks `.html` / Copy All). When >1 chat merged: title shows merged count + muted filenames list; single file shows filename.
+- Source meta + export actions (CSV / Bookmarks `.html` / Copy `{N} Links`). When >1 chat merged: title shows merged count + muted filenames list; single file shows filename.
 - **Add Another Chat** button (tactile secondary style: matte border, hover fill, zero color) to merge additional `.txt`/`.zip` files.
 - 4 stat cards.
-- Search input + `Include Duplicates` toggle.
+- Search input + `Include Duplicates` toggle + **Newest First / Oldest First sort toggle** (segmented, default `Newest First` — reverses WhatsApp's chronological export order so recent links appear at top; `Oldest First` preserves export order). All exports (CSV, Bookmarks `.html`, Copy) respect the active sort + filter.
 - Auto-hiding category pills with counts.
 - Flat hairline link list. When >1 chat source merged: append `sourceFile` to quiet muted inline metadata line (NO colored pills/badges).
 - `Load More` (50 per page).

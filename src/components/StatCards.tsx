@@ -1,5 +1,5 @@
 import type { ParseStats } from "../types/chat";
-import { CARD } from "./classes";
+import { CARD_LG } from "./classes";
 
 interface StatCardsProps {
   stats: ParseStats;
@@ -17,7 +17,7 @@ export default function StatCards({ stats }: StatCardsProps) {
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       {STAT_DEFS.map((def) => (
-        <div key={def.key} className={`${CARD} p-4`}>
+        <div key={def.key} className={`${CARD_LG} p-4`}>
           <div
             className={`font-mono text-2xl tabular-nums ${def.accent ? "text-accent" : "text-ink"}`}
           >

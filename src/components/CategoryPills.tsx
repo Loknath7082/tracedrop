@@ -1,4 +1,5 @@
 import { LINK_CATEGORIES, type LinkCategory } from "../types/chat";
+import { PILL_BASE, PILL_ACTIVE, PILL_INACTIVE } from "./classes";
 
 interface CategoryPillsProps {
   counts: ReadonlyMap<LinkCategory, number>;
@@ -10,11 +11,10 @@ interface CategoryPillsProps {
 /**
  * `All` plus auto-hiding pills for categories with > 0 links.
  * Active pill is solid matte ink; counts are JetBrains Mono tabular-nums.
+ * Pills use rounded-full per design polish.
  */
 export default function CategoryPills({ counts, total, active, onSelect }: CategoryPillsProps) {
   const visible = LINK_CATEGORIES.filter((category) => (counts.get(category) ?? 0) > 0);
-  const base =
-    "inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent sm:text-sm";
 
   return (
     <div className="flex flex-wrap items-center gap-2" aria-label="Filter by category">
@@ -22,11 +22,7 @@ export default function CategoryPills({ counts, total, active, onSelect }: Categ
         type="button"
         aria-pressed={active === "All"}
         onClick={() => onSelect("All")}
-        className={`${base} ${
-          active === "All"
-            ? "border-ink bg-ink text-canvas"
-            : "border-hairline bg-card text-secondary hover:bg-subtle"
-        }`}
+        className={`${PILL_BASE} ${active === "All" ? PILL_ACTIVE : PILL_INACTIVE}`}
       >
         All <span className="font-mono tabular-nums">{total}</span>
       </button>
@@ -38,11 +34,7 @@ export default function CategoryPills({ counts, total, active, onSelect }: Categ
             type="button"
             aria-pressed={isActive}
             onClick={() => onSelect(category)}
-            className={`${base} ${
-              isActive
-                ? "border-ink bg-ink text-canvas"
-                : "border-hairline bg-card text-secondary hover:bg-subtle"
-            }`}
+            className={`${PILL_BASE} ${isActive ? PILL_ACTIVE : PILL_INACTIVE}`}
           >
             {category} <span className="font-mono tabular-nums">{counts.get(category) ?? 0}</span>
           </button>

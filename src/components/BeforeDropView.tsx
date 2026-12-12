@@ -1,8 +1,8 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
-import { AlertTriangle, ChevronDown, CloudUpload, FileText, Link2, Loader2, Sparkles } from "lucide-react";
+import { AlertTriangle, ChevronDown, CloudUpload, FileText, Link2, Loader2 } from "lucide-react";
 import { APP_TAGLINE } from "../core/constants";
 import { SAMPLE_CHAT_TEXT } from "../core/sampleChat";
-import { CARD, FOCUS_RING, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./classes";
+import { CARD, FOCUS_RING, PRIMARY_BUTTON, SECONDARY_BUTTON, INPUT_BASE, SEGMENTED_TAB_ACTIVE, SEGMENTED_TAB_INACTIVE } from "./classes";
 
 interface BeforeDropViewProps {
   onParseFiles: (files: File[]) => void;
@@ -37,7 +37,7 @@ export default function BeforeDropView({
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     if (files.length > 0) onParseFiles(files);
-    event.target.value = ""; // allow re-picking the same file(s)
+    event.target.value = "";
   };
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
@@ -57,7 +57,7 @@ export default function BeforeDropView({
         aria-selected={isActive}
         onClick={() => setTab(id)}
         className={`px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent sm:px-4 sm:text-sm ${
-          isActive ? "bevel border border-hairline bg-card text-ink" : "text-muted hover:text-secondary"
+          isActive ? SEGMENTED_TAB_ACTIVE : SEGMENTED_TAB_INACTIVE
         }`}
       >
         {label}
@@ -76,7 +76,7 @@ export default function BeforeDropView({
 
       <div className="mt-6 flex justify-center">
         <div
-          className="inline-flex max-w-full flex-wrap justify-center gap-1 border border-hairline bg-subtle p-1"
+          className="inline-flex max-w-full flex-wrap justify-center gap-1 border border-hairline bg-subtle p-1 rounded-lg"
           role="tablist"
           aria-label="Input method"
         >
@@ -93,7 +93,7 @@ export default function BeforeDropView({
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
-            className={`flex flex-col items-center justify-center gap-3 border border-dashed px-6 py-10 text-center transition-colors ${
+            className={`flex flex-col items-center justify-center gap-3 border border-dashed px-6 py-10 text-center transition-colors rounded-lg ${
               isDragging ? "border-ink bg-subtle" : "border-strong hover:bg-subtle"
             }`}
           >
@@ -111,15 +111,6 @@ export default function BeforeDropView({
               >
                 <FileText aria-hidden="true" className="h-4 w-4" />
                 Choose File(s)
-              </button>
-              <button
-                type="button"
-                onClick={onTrySample}
-                disabled={isParsing}
-                className={SECONDARY_BUTTON}
-              >
-                <Sparkles aria-hidden="true" className="h-4 w-4" />
-                Try Sample Chat
               </button>
             </div>
           </div>
@@ -148,7 +139,7 @@ export default function BeforeDropView({
             rows={10}
             spellCheck={false}
             placeholder="01/12/2026, 09:03 - Maya: check this https://youtu.be/dQw4w9WgXcQ"
-            className={`mt-2 w-full resize-y border border-hairline bg-card p-3 font-mono text-xs text-url placeholder:text-muted ${FOCUS_RING}`}
+            className={`mt-2 w-full resize-y ${INPUT_BASE} py-3 px-3 font-mono text-xs text-url`}
           />
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
@@ -181,19 +172,30 @@ export default function BeforeDropView({
       {error && (
         <div
           role="alert"
-          className="mt-4 flex items-start gap-2 border border-strong bg-subtle px-3 py-2 text-sm text-secondary"
+          className="mt-4 flex items-start gap-2 border border-strong bg-subtle px-3 py-2 text-sm text-secondary rounded-lg"
         >
           <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
           <span className="break-words">{error}</span>
         </div>
       )}
 
+      <div className="mt-4 text-center">
+        <button
+          type="button"
+          onClick={onTrySample}
+          disabled={isParsing}
+          className="text-sm text-muted underline-offset-2 hover:text-secondary hover:underline focus-visible:outline-2 focus-visible:outline-accent rounded transition-colors"
+        >
+          See how it works (Demo) →
+        </button>
+      </div>
+
       <div className={`${CARD} mt-4`}>
         <button
           type="button"
           onClick={() => setGuideOpen((open) => !open)}
           aria-expanded={guideOpen}
-          className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium text-secondary hover:bg-subtle ${FOCUS_RING}`}
+          className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium text-secondary hover:bg-subtle ${FOCUS_RING} rounded-xl`}
         >
           <span>How to export a WhatsApp chat (Without Media)</span>
           <ChevronDown

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Download, FileDown, Link2, Plus, Search, X } from "lucide-react";
+import { Download, FileDown, Link2, Plus, Search, X, ArrowUpDown } from "lucide-react";
 import type { ExtractedLink, LinkCategory, ParseResult } from "../types/chat";
 import { exportBookmarks } from "../core/exporters/exportBookmarks";
 import { exportCsv } from "../core/exporters/exportCsv";
@@ -8,9 +8,11 @@ import { downloadTextFile } from "../core/download";
 import CategoryPills from "./CategoryPills";
 import LinkList from "./LinkList";
 import StatCards from "./StatCards";
-import { CARD, FOCUS_RING, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./classes";
+import { CARD, PRIMARY_BUTTON, SECONDARY_BUTTON, INPUT_BASE, SEGMENTED_TAB_ACTIVE, SEGMENTED_TAB_INACTIVE } from "./classes";
 
 const PAGE_SIZE = 50;
+
+type SortOrder = "newest" | "oldest";
 
 interface AfterDropViewProps {
   result: ParseResult;
@@ -23,9 +25,10 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
   const [includeDuplicates, setIncludeDuplicates] = useState(false);
   const [category, setCategory] = useState<LinkCategory | "All">("All");
   const [fileInputRef, setFileInputRef] = useState<HTMLInputElement | null>(null);
+  const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
   // Pagination is keyed to the active filter set, so changing filters resets
   // to the first page without an effect-driven setState.
-  const filterKey = `${query}\u0000${category}\u0000${includeDuplicates}`;
+  const filterKey = `${query}\u0000${category}\u0000${includeDuplicates}\u0000${sortOrder}`;
   const [paging, setPaging] = useState({ key: filterKey, count: PAGE_SIZE });
   const visibleCount = paging.key === filterKey ? paging.count : PAGE_SIZE;
 
@@ -44,7 +47,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return baseLinks.filter((link) => {
+    const list = baseLinks.filter((link) => {
       if (category !== "All" && link.category !== category) return false;
       if (q === "") return true;
       return (
@@ -54,7 +57,11 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
         link.category.toLowerCase().includes(q)
       );
     });
-  }, [baseLinks, category, query]);
+    // WhatsApp exports are chronological (oldest → newest).
+    // Newest First: reverse so recent links appear at top.
+    // Oldest First: preserve export order.
+    return sortOrder === "newest" ? [...list].reverse() : list;
+  }, [baseLinks, category, query, sortOrder]);
 
   const visible = filtered.slice(0, visibleCount);
   const remaining = filtered.length - visible.length;
@@ -77,7 +84,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
 
   const handleCopyAll = async () => {
     const ok = await copyText(filtered.map((l) => l.url).join("\n"));
-    onToast(ok ? `Copied ${filtered.length} links` : "Copy failed — clipboard blocked");
+    onToast(ok ? `Copied ${filtered.length} link${filtered.length === 1 ? "" : "s"}` : "Copy failed — clipboard blocked");
   };
 
   const handleCopyLink = async (link: ExtractedLink) => {
@@ -172,7 +179,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
             className={`${PRIMARY_BUTTON} px-3 py-1.5 text-xs`}
           >
             <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
-            Copy All
+            Copy {filtered.length} {filtered.length === 1 ? "Link" : "Links"}
           </button>
         </div>
       </div>
@@ -193,14 +200,14 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search links, notes, senders…"
             aria-label="Search links"
-            className={`w-full border border-hairline bg-card py-2 pl-9 pr-8 text-sm text-ink placeholder:text-muted ${FOCUS_RING}`}
+            className={`w-full ${INPUT_BASE} py-2 pl-9 pr-8 text-sm text-ink placeholder:text-muted`}
           />
           {query !== "" && (
             <button
               type="button"
               onClick={() => setQuery("")}
               aria-label="Clear search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-accent rounded"
             >
               <X aria-hidden="true" className="h-4 w-4" />
             </button>
@@ -213,7 +220,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
             aria-checked={includeDuplicates}
             aria-label="Include duplicates"
             onClick={() => setIncludeDuplicates((v) => !v)}
-            className={`relative h-6 w-10 shrink-0 border focus-visible:outline-2 focus-visible:outline-accent ${
+            className={`relative h-6 w-10 shrink-0 border focus-visible:outline-2 focus-visible:outline-accent rounded-full ${
               includeDuplicates ? "border-ink bg-ink" : "border-strong bg-card"
             }`}
           >
@@ -226,6 +233,33 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
           </button>
           <span className="text-sm text-secondary">Include Duplicates</span>
         </div>
+        <div className="flex items-center gap-1 border border-hairline bg-subtle p-1 rounded-lg">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sortOrder === "newest"}
+            aria-label="Sort newest first"
+            onClick={() => setSortOrder("newest")}
+            className={`px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent rounded-lg transition-colors ${
+              sortOrder === "newest" ? SEGMENTED_TAB_ACTIVE : SEGMENTED_TAB_INACTIVE
+            }`}
+          >
+            <ArrowUpDown aria-hidden="true" className="h-3.5 w-3.5" />
+            Newest First
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sortOrder === "oldest"}
+            aria-label="Sort oldest first"
+            onClick={() => setSortOrder("oldest")}
+            className={`px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent rounded-lg transition-colors ${
+              sortOrder === "oldest" ? SEGMENTED_TAB_ACTIVE : SEGMENTED_TAB_INACTIVE
+            }`}
+          >
+            Oldest First
+          </button>
+        </div>
       </div>
 
       <div className="mt-4">
@@ -234,7 +268,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
 
       <div className="mt-4">
         {filtered.length === 0 ? (
-          <div className={`${CARD} px-4 py-10 text-center`}>
+          <div className={`${CARD} px-4 py-10 text-center rounded-xl`}>
             <p className="text-sm text-secondary">No links match your current filters.</p>
             {hasActiveFilters && (
               <button
