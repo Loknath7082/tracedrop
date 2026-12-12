@@ -52,7 +52,8 @@ Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` /
 - Auto-hiding category pills with counts: `YouTube`, `Instagram`, `GitHub`, `X`, `LinkedIn`, `Facebook`, `Shopping`, `Docs & Work`, `Learning & Reading`, `Other`.
 - Live search.
 - `Load More` pagination at 50 per page.
-- Exports: **CSV** (includes `Source` column with formula-injection escaping), **Chrome Bookmarks `.html`**, **Copy All**.
+- Exports: **CSV** (includes `Source` column with formula-injection escaping), **Chrome Bookmarks `.html`**, **Markdown `.md`** (M4.9, Notion/Obsidian-ready with bracket/paren escaping), **Copy All**.
+- Auto-hiding **Sender Filter** dropdown (M4.9): shown only when ≥ 2 unique senders exist; filters visible links, `Copy {N} Links`, and all exports by selected sender.
 - When >1 chat source merged: `sourceFile` shown as quiet muted inline metadata in link list; After Drop title shows merged count + filenames.
 
 ## 5 Mandatory Security Controls

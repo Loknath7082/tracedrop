@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
-import { Download, FileDown, Link2, Plus, Search, X, ArrowUpDown } from "lucide-react";
+import { Download, FileDown, Link2, Plus, Search, X, ArrowUpDown, FileText } from "lucide-react";
 import type { ExtractedLink, LinkCategory, ParseResult } from "../types/chat";
 import { exportBookmarks } from "../core/exporters/exportBookmarks";
 import { exportCsv } from "../core/exporters/exportCsv";
+import { exportMarkdown } from "../core/exporters/exportMarkdown";
+import { SAMPLE_CHAT_NAME } from "../core/sampleChat";
 import { copyText } from "../core/clipboard";
 import { downloadTextFile } from "../core/download";
 import CategoryPills from "./CategoryPills";
@@ -24,18 +26,36 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
   const [query, setQuery] = useState("");
   const [includeDuplicates, setIncludeDuplicates] = useState(false);
   const [category, setCategory] = useState<LinkCategory | "All">("All");
+  const [sender, setSender] = useState<string>("All");
   const [fileInputRef, setFileInputRef] = useState<HTMLInputElement | null>(null);
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
   // Pagination is keyed to the active filter set, so changing filters resets
   // to the first page without an effect-driven setState.
-  const filterKey = `${query}\u0000${category}\u0000${includeDuplicates}\u0000${sortOrder}`;
+  const filterKey = `${query}\u0000${category}\u0000${includeDuplicates}\u0000${sortOrder}\u0000${sender}`;
   const [paging, setPaging] = useState({ key: filterKey, count: PAGE_SIZE });
   const visibleCount = paging.key === filterKey ? paging.count : PAGE_SIZE;
+
+  // Hide "Add Chat" when viewing the built-in Sample Chat so users cannot
+  // accidentally merge their real chat into demo data.
+  const isSample = result.sourceFiles.length === 1 && result.sourceFiles[0] === SAMPLE_CHAT_NAME;
 
   const baseLinks = useMemo(
     () => (includeDuplicates ? result.links : result.links.filter((l) => !l.duplicate)),
     [result.links, includeDuplicates],
   );
+
+  // Sorted unique senders from all links (for the auto-hiding sender filter).
+  const senders = useMemo(() => {
+    const set = new Set<string>();
+    for (const link of result.links) {
+      if (link.sender) set.add(link.sender);
+    }
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [result.links]);
+
+  // Only show the sender filter when there are >= 2 unique senders
+  // (completely hidden for 1-sender self-chats).
+  const showSenderFilter = senders.length >= 2;
 
   const counts = useMemo(() => {
     const map = new Map<LinkCategory, number>();
@@ -49,6 +69,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     const q = query.trim().toLowerCase();
     const list = baseLinks.filter((link) => {
       if (category !== "All" && link.category !== category) return false;
+      if (showSenderFilter && sender !== "All" && link.sender !== sender) return false;
       if (q === "") return true;
       return (
         link.url.toLowerCase().includes(q) ||
@@ -61,11 +82,11 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     // Newest First: reverse so recent links appear at top.
     // Oldest First: preserve export order.
     return sortOrder === "newest" ? [...list].reverse() : list;
-  }, [baseLinks, category, query, sortOrder]);
+  }, [baseLinks, category, query, sortOrder, sender, showSenderFilter]);
 
   const visible = filtered.slice(0, visibleCount);
   const remaining = filtered.length - visible.length;
-  const hasActiveFilters = query.trim() !== "" || category !== "All";
+  const hasActiveFilters = query.trim() !== "" || category !== "All" || (showSenderFilter && sender !== "All");
   const showSourceFile = result.sourceFiles.length > 1;
 
   const handleExportCsv = () => {
@@ -82,6 +103,11 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     onToast(`Exported bookmarks .html · ${filtered.length} links`);
   };
 
+  const handleExportMarkdown = () => {
+    downloadTextFile("tracedrop-links.md", exportMarkdown(filtered), "text/markdown;charset=utf-8");
+    onToast(`Exported Markdown · ${filtered.length} links`);
+  };
+
   const handleCopyAll = async () => {
     const ok = await copyText(filtered.map((l) => l.url).join("\n"));
     onToast(ok ? `Copied ${filtered.length} link${filtered.length === 1 ? "" : "s"}` : "Copy failed — clipboard blocked");
@@ -95,6 +121,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
   const clearFilters = () => {
     setQuery("");
     setCategory("All");
+    setSender("All");
   };
 
   const openAddFilesPicker = () => {
@@ -137,14 +164,16 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={openAddFilesPicker}
-            className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs gap-1.5 flex items-center`}
-          >
-            <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-            + Add Chat
-          </button>
+          {!isSample && (
+            <button
+              type="button"
+              onClick={openAddFilesPicker}
+              className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs gap-1.5 flex items-center`}
+            >
+              <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+              Add Chat
+            </button>
+          )}
           <input
             ref={setFileInputRef}
             type="file"
@@ -171,6 +200,15 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
           >
             <FileDown aria-hidden="true" className="h-3.5 w-3.5" />
             Save Bookmarks
+          </button>
+          <button
+            type="button"
+            onClick={handleExportMarkdown}
+            disabled={filtered.length === 0}
+            className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs`}
+          >
+            <FileText aria-hidden="true" className="h-3.5 w-3.5" />
+            Save Markdown
           </button>
           <button
             type="button"
@@ -213,6 +251,19 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
             </button>
           )}
         </div>
+        {showSenderFilter && (
+          <select
+            value={sender}
+            onChange={(event) => setSender(event.target.value)}
+            aria-label="Filter by sender"
+            className={`${INPUT_BASE} py-2 px-3 text-sm text-ink`}
+          >
+            <option value="All">All Senders</option>
+            {senders.map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+        )}
         <div className="flex items-center gap-2">
           <button
             type="button"

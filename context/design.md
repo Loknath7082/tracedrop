@@ -79,7 +79,9 @@
 
 ### After Drop
 
-- Source meta + export actions (CSV / Bookmarks `.html` / Copy `{N} Links`). When >1 chat merged: title shows merged count + muted filenames list; single file shows filename.
+- Source meta + export actions (CSV / Bookmarks `.html` / Markdown `.md` (M4.9) / Copy `{N} Links`). When >1 chat merged: title shows merged count + muted filenames list; single file shows filename.
+- **Auto-hiding Sender Filter** (M4.9): clean tactile `<select>` dropdown (`All Senders` + sorted sender options, `INPUT_BASE` styling) rendered only when ≥ 2 unique senders; hidden entirely for 1-sender self-chats. Filters visible links, `Copy {N} Links`, and all exports.
+- **`Add Chat` button hidden on Sample Chat** (M4.9): when viewing the built-in sample, the Add Chat button is not rendered so users cannot merge real data into demo data. Label uses `<Plus />` icon + `Add Chat` (no literal `+`).
 - **Subtitle** (M4.8): `Cleaned on your device · Nothing uploaded`
 - **Add Another Chat** button (tactile secondary style: matte border, hover fill, zero color) to merge additional `.txt`/`.zip` files. Label: `+ Add Chat`.
 - 4 stat cards with **plain English labels** (M4.8): `Links Found`, `Duplicates Removed`, `Trackers Cleaned`, `Messages Ignored`. Compact on mobile (`p-3`, slightly tighter number size) so links appear higher above the fold.

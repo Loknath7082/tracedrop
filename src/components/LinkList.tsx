@@ -1,7 +1,7 @@
 import { Copy, ExternalLink, Check } from "lucide-react";
 import { useState } from "react";
 import type { ExtractedLink } from "../types/chat";
-import { CARD, ICON_BUTTON, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./classes";
+import { CARD, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./classes";
 
 interface LinkListProps {
   links: ExtractedLink[];
@@ -25,7 +25,7 @@ function getDomain(url: string): string {
  * - Top line: bold domain + quiet inline metadata (tracker count in Burnt Amber)
  * - Second line: clean URL (truncate/overflow-wrap) + note if present
  * - Right actions: Copy (switches to "Copied!" for 1.5s) and Open buttons
- * - Desktop: labeled buttons; Mobile (< 640px): compact icon buttons
+ * - Desktop: labeled buttons; Mobile (< 640px): compact icon buttons (text hidden via hidden sm:inline)
  */
 export default function LinkList({ links, onCopyLink, showSourceFile }: LinkListProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -83,27 +83,14 @@ export default function LinkList({ links, onCopyLink, showSourceFile }: LinkList
                   onClick={() => handleCopy(link)}
                   aria-label={isCopied ? "Copied!" : `Copy ${link.url}`}
                   title={isCopied ? "Copied!" : "Copy link"}
-                  className={`${PRIMARY_BUTTON} px-3 py-1.5 text-xs gap-1.5 hidden sm:inline-flex`}
+                  className={`${PRIMARY_BUTTON} px-3 py-1.5 text-xs gap-1.5`}
                 >
                   {isCopied ? (
                     <Check aria-hidden="true" className="h-3.5 w-3.5 text-canvas" />
                   ) : (
                     <Copy aria-hidden="true" className="h-3.5 w-3.5" />
                   )}
-                  {isCopied ? "Copied!" : "Copy"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleCopy(link)}
-                  aria-label={isCopied ? "Copied!" : `Copy ${link.url}`}
-                  title={isCopied ? "Copied!" : "Copy link"}
-                  className={`${ICON_BUTTON} p-1.5 sm:hidden`}
-                >
-                  {isCopied ? (
-                    <Check aria-hidden="true" className="h-3.5 w-3.5 text-accent" />
-                  ) : (
-                    <Copy aria-hidden="true" className="h-3.5 w-3.5" />
-                  )}
+                  <span className="hidden sm:inline">{isCopied ? "Copied!" : "Copy"}</span>
                 </button>
                 <a
                   href={link.url}
@@ -111,20 +98,10 @@ export default function LinkList({ links, onCopyLink, showSourceFile }: LinkList
                   rel="noopener noreferrer nofollow"
                   aria-label={`Open ${link.url}`}
                   title="Open link"
-                  className={`${ICON_BUTTON} p-1.5 sm:hidden`}
+                  className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs gap-1.5`}
                 >
                   <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-                </a>
-                <a
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  aria-label={`Open ${link.url}`}
-                  title="Open link"
-                  className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs gap-1.5 hidden sm:inline-flex`}
-                >
-                  <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-                  Open
+                  <span className="hidden sm:inline">Open</span>
                 </a>
               </div>
             </div>

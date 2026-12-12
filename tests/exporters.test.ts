@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { exportCsv } from "../src/core/exporters/exportCsv";
 import { escapeHtml, exportBookmarks } from "../src/core/exporters/exportBookmarks";
+import { exportMarkdown } from "../src/core/exporters/exportMarkdown";
 import type { ExtractedLink } from "../src/types/chat";
 
 function makeLink(overrides: Partial<ExtractedLink>): ExtractedLink {
@@ -70,5 +71,59 @@ describe("exportBookmarks — HTML entity escaping (security control #2)", () =>
 
   it("escapeHtml covers all five entities", () => {
     expect(escapeHtml(`&<>"'`)).toBe("&amp;&lt;&gt;&quot;&#39;");
+  });
+});
+
+describe("exportMarkdown — Notion/Obsidian-ready Markdown export", () => {
+  it("emits a title heading and bullet list with domain link text", () => {
+    const md = exportMarkdown([
+      makeLink({ url: "https://www.youtube.com/watch?v=abc", note: "great talk" }),
+    ]);
+    expect(md).toContain("# TraceDrop Exported Links");
+    expect(md).toContain("- [youtube.com](https://www.youtube.com/watch?v=abc) — great talk");
+    expect(md.endsWith("\n")).toBe(true);
+  });
+
+  it("omits the note separator when note is empty", () => {
+    const md = exportMarkdown([makeLink({ url: "https://example.com/", note: "" })]);
+    expect(md).toContain("- [example.com](https://example.com/)");
+    expect(md).not.toContain("—");
+  });
+
+  it("escapes brackets [ ] and parentheses ( ) in domain and note", () => {
+    const md = exportMarkdown([
+      makeLink({
+        url: "https://example.com/page",
+        note: "see [docs] (section 3) for details",
+      }),
+    ]);
+    // Note should have escaped brackets and parens
+    expect(md).toContain("see \\[docs\\] \\(section 3\\) for details");
+    // Raw unescaped brackets should not appear in the note portion
+    expect(md).not.toContain("see [docs] (section 3)");
+  });
+
+  it("escapes backslashes before escaping other chars", () => {
+    const md = exportMarkdown([
+      makeLink({ url: "https://example.com/", note: "path \\to\\ [file]" }),
+    ]);
+    expect(md).toContain("path \\\\to\\\\ \\[file\\]");
+  });
+
+  it("handles multiple links in order", () => {
+    const md = exportMarkdown([
+      makeLink({ url: "https://a.com/1", note: "first" }),
+      makeLink({ url: "https://b.com/2", note: "second" }),
+    ]);
+    const lines = md.split("\n");
+    const linkLines = lines.filter((l) => l.startsWith("- ["));
+    expect(linkLines).toHaveLength(2);
+    expect(linkLines[0]).toContain("a.com");
+    expect(linkLines[1]).toContain("b.com");
+  });
+
+  it("escapes markdown-special chars in custom title", () => {
+    const md = exportMarkdown([makeLink({})], "My [Links] (2026)");
+    expect(md).toContain("# My \\[Links\\] \\(2026\\)");
   });
 });

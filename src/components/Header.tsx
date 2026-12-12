@@ -14,6 +14,7 @@ export default function Header({ theme, onToggleTheme, showBack, onBack }: Heade
   return (
     <header className="border-b border-hairline bg-card">
       <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-2 px-4 py-3">
+        {/* Left group: Brand mark (clickable to go Home) + "100% Private · Offline" badge */}
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
@@ -27,6 +28,10 @@ export default function Header({ theme, onToggleTheme, showBack, onBack }: Heade
               100% Private · Offline
             </span>
           </button>
+        </div>
+
+        {/* Right group: ← Back button (shown on Results view) placed cleanly right next to the Light/Dark theme toggle */}
+        <div className="flex shrink-0 items-center gap-2">
           {showBack && (
             <button
               type="button"
@@ -38,8 +43,6 @@ export default function Header({ theme, onToggleTheme, showBack, onBack }: Heade
               Back
             </button>
           )}
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={onToggleTheme}
