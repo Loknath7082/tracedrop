@@ -231,21 +231,21 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
               }`}
             />
           </button>
-          <span className="text-sm text-secondary">Include Duplicates</span>
+          <span className="text-sm text-secondary whitespace-nowrap">Include Duplicates</span>
         </div>
-        <div className="flex items-center gap-1 border border-hairline bg-subtle p-1 rounded-lg">
+        <div className="inline-flex items-center gap-1 border border-strong bg-subtle p-1 rounded-lg">
           <button
             type="button"
             role="tab"
             aria-selected={sortOrder === "newest"}
             aria-label="Sort newest first"
             onClick={() => setSortOrder("newest")}
-            className={`px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent rounded-lg transition-colors ${
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent rounded-lg transition-colors ${
               sortOrder === "newest" ? SEGMENTED_TAB_ACTIVE : SEGMENTED_TAB_INACTIVE
             }`}
           >
-            <ArrowUpDown aria-hidden="true" className="h-3.5 w-3.5" />
-            Newest First
+            <ArrowUpDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            Newest
           </button>
           <button
             type="button"
@@ -253,11 +253,11 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
             aria-selected={sortOrder === "oldest"}
             aria-label="Sort oldest first"
             onClick={() => setSortOrder("oldest")}
-            className={`px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent rounded-lg transition-colors ${
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent rounded-lg transition-colors ${
               sortOrder === "oldest" ? SEGMENTED_TAB_ACTIVE : SEGMENTED_TAB_INACTIVE
             }`}
           >
-            Oldest First
+            Oldest
           </button>
         </div>
       </div>

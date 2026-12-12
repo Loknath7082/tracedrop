@@ -32,19 +32,21 @@ export default function App() {
     () => parseText(SAMPLE_CHAT_TEXT, SAMPLE_CHAT_NAME),
     [parseText],
   );
-  const handleNewChat = useCallback(() => reset(), [reset]);
+  const handleBack = useCallback(() => reset(), [reset]);
   const handleAddFiles = useCallback(
     (files: File[]) => addFiles(files),
     [addFiles],
   );
+
+  const showBack = result !== null;
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <Header
         theme={theme}
         onToggleTheme={toggleTheme}
-        showNewChat={result !== null}
-        onNewChat={handleNewChat}
+        showBack={showBack}
+        onBack={handleBack}
       />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-12" aria-busy={isParsing}>
         {result ? (

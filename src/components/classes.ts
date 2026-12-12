@@ -24,17 +24,19 @@ export const FOCUS_RING =
 export const INPUT_BASE =
   "border border-hairline bg-card text-ink placeholder:text-muted transition-colors focus:bg-card rounded-lg";
 
+/** High-contrast segmented tabs (M4.7): active = elevated surface + strong border + primary ink; inactive = readable secondary ink */
 export const SEGMENTED_TAB_ACTIVE =
-  "bevel border border-hairline bg-card text-ink rounded-lg";
+  "bevel border border-strong bg-card text-ink font-medium rounded-lg shadow-sm";
 
 export const SEGMENTED_TAB_INACTIVE =
-  "text-muted hover:text-secondary rounded-lg";
+  "text-secondary hover:text-ink hover:bg-subtle rounded-lg transition-colors";
 
+/** Tappable category pills with affordance (M4.7): card surface + 1px border + subtle bevel + hover border darkening */
 export const PILL_BASE =
-  "inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium border border-hairline rounded-full";
+  "inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium border border-hairline bg-card rounded-full bevel-sm transition-colors";
 
 export const PILL_ACTIVE =
   "bg-ink text-canvas border-ink";
 
 export const PILL_INACTIVE =
-  "bg-subtle text-secondary hover:bg-muted-hover";
+  "text-secondary hover:border-strong hover:bg-subtle";

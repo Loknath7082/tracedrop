@@ -1,6 +1,5 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
-import { AlertTriangle, ChevronDown, CloudUpload, FileText, Link2, Loader2 } from "lucide-react";
-import { APP_TAGLINE } from "../core/constants";
+import { AlertTriangle, ChevronDown, CloudUpload, ClipboardPaste, FileText, Link2, Loader2, Upload } from "lucide-react";
 import { SAMPLE_CHAT_TEXT } from "../core/sampleChat";
 import { CARD, FOCUS_RING, PRIMARY_BUTTON, SECONDARY_BUTTON, INPUT_BASE, SEGMENTED_TAB_ACTIVE, SEGMENTED_TAB_INACTIVE } from "./classes";
 
@@ -14,9 +13,9 @@ interface BeforeDropViewProps {
 
 type Tab = "file" | "text";
 
-const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
-  { id: "file", label: "Drop File(s) (.txt / .zip)" },
-  { id: "text", label: "Paste Chat Text" },
+const TABS: ReadonlyArray<{ id: Tab; label: string; icon: React.ReactNode }> = [
+  { id: "file", label: "Upload File", icon: <Upload aria-hidden="true" className="h-4 w-4" /> },
+  { id: "text", label: "Paste Messages", icon: <ClipboardPaste aria-hidden="true" className="h-4 w-4" /> },
 ];
 
 export default function BeforeDropView({
@@ -47,7 +46,7 @@ export default function BeforeDropView({
     if (files.length > 0) onParseFiles(files);
   };
 
-  const tabButton = (id: Tab, label: string) => {
+  const tabButton = (id: Tab, label: string, icon: React.ReactNode) => {
     const isActive = tab === id;
     return (
       <button
@@ -56,10 +55,11 @@ export default function BeforeDropView({
         role="tab"
         aria-selected={isActive}
         onClick={() => setTab(id)}
-        className={`px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent sm:px-4 sm:text-sm ${
+        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent sm:px-4 sm:text-sm ${
           isActive ? SEGMENTED_TAB_ACTIVE : SEGMENTED_TAB_INACTIVE
         }`}
       >
+        {icon}
         {label}
       </button>
     );
@@ -67,20 +67,20 @@ export default function BeforeDropView({
 
   return (
     <div>
-      <h1 className="text-center text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-        WhatsApp Chat Link Extractor &amp; URL Cleaner
+      <h1 className="text-center text-2xl font-semibold tracking-tight text-ink sm:text-3xl max-w-[28ch] mx-auto">
+        Clean links from any WhatsApp chat.
       </h1>
-      <p className="mx-auto mt-2 max-w-xl text-center text-sm text-secondary sm:text-base">
-        {APP_TAGLINE}
+      <p className="mx-auto mt-2 max-w-[32ch] text-center text-sm text-secondary sm:text-base">
+        Strip trackers &amp; merge duplicates — 100% offline in your browser.
       </p>
 
       <div className="mt-6 flex justify-center">
         <div
-          className="inline-flex max-w-full flex-wrap justify-center gap-1 border border-hairline bg-subtle p-1 rounded-lg"
+          className="inline-flex max-w-full flex-wrap justify-center gap-1 border border-strong bg-subtle p-1 rounded-lg"
           role="tablist"
           aria-label="Input method"
         >
-          {TABS.map((t) => tabButton(t.id, t.label))}
+          {TABS.map((t) => tabButton(t.id, t.label, t.icon))}
         </div>
       </div>
 
@@ -184,7 +184,7 @@ export default function BeforeDropView({
           type="button"
           onClick={onTrySample}
           disabled={isParsing}
-          className="text-sm text-muted underline-offset-2 hover:text-secondary hover:underline focus-visible:outline-2 focus-visible:outline-accent rounded transition-colors"
+          className="font-medium text-ink underline underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-accent rounded transition-colors"
         >
           See how it works (Demo) →
         </button>

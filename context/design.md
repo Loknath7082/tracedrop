@@ -59,6 +59,7 @@
   - `rounded-xl` (12px): Dropzone card, Export Guide card, LinkList container.
   - `rounded-lg` (8px): Stat cards, Buttons (primary/secondary/icon), Inputs (textarea, search), Segmented tabs.
   - `rounded-full`: Category pills (All + category filters).
+- **Subtle bevel for tappable pills** (M4.7): `bevel-sm` (`box-shadow: 0 1px 0 0 var(--bevel)`) on category pills for tactile affordance.
 
 ## Layout States
 
@@ -68,15 +69,18 @@
 - The Dropzone card is the hero centerpiece.
 - Zero decorative hero images.
 - Collapsible export guide (Android & iPhone, "Without Media").
-- **Quiet demo link** centered below Dropzone: `See how it works (Demo) →` (plain text, no icon, triggers built-in sample chat). Removed the boxed `Try Sample Chat` button with Sparkles icon from the dropzone to eliminate visual competition.
+- **High-contrast input tabs** (M4.7): `Upload File` (Upload icon) / `Paste Messages` (ClipboardPaste icon) in a segmented control with strong border + elevated active surface + primary ink text (active) vs readable secondary ink (inactive). `.txt` / `.zip` only.
+- **Refined Hero H1** (M4.7): `Clean links from any WhatsApp chat.` — balanced max-width so no orphan word hangs on line 2.
+- **Refined Subtitle** (M4.7): `Strip trackers & merge duplicates — 100% offline in your browser.`
+- **High-contrast Demo link** (M4.7): `See how it works (Demo) →` in primary ink (`font-medium underline underline-offset-4`) with Burnt Amber hover — clearly clickable in both Light and Dark modes.
 
 ### After Drop
 
 - Source meta + export actions (CSV / Bookmarks `.html` / Copy `{N} Links`). When >1 chat merged: title shows merged count + muted filenames list; single file shows filename.
 - **Add Another Chat** button (tactile secondary style: matte border, hover fill, zero color) to merge additional `.txt`/`.zip` files.
 - 4 stat cards.
-- Search input + `Include Duplicates` toggle + **Newest First / Oldest First sort toggle** (segmented, default `Newest First` — reverses WhatsApp's chronological export order so recent links appear at top; `Oldest First` preserves export order). All exports (CSV, Bookmarks `.html`, Copy) respect the active sort + filter.
-- Auto-hiding category pills with counts.
+- Search input + `Include Duplicates` toggle + **Newest / Oldest sort toggle** (M4.7): single-line segmented control with `whitespace-nowrap`, concise labels, high-contrast active/inactive states — `Newest` reverses WhatsApp's chronological order (recent first), `Oldest` preserves export order. All exports respect active sort + filter.
+- **Tappable, uncluttered category pills** (M4.7): card surface + crisp 1px border + subtle bottom bevel (`bevel-sm`) + hover border darkening; active = solid matte ink. Increased spacing (`gap-2.5`, `px-3.5 py-1.5`). Mobile (< 640px): horizontal scroll (`flex-nowrap overflow-x-auto pb-1`), single row. Desktop: wraps cleanly (`sm:flex-wrap`).
 - Flat hairline link list. When >1 chat source merged: append `sourceFile` to quiet muted inline metadata line (NO colored pills/badges).
 - `Load More` (50 per page).
 
@@ -87,3 +91,10 @@
 - Full desktop, keyboard/touchpad, and mobile (`375px`) parity.
 - Zero hover-only actions.
 - Zero horizontal scroll.
+
+## Navigation & Affordance (M4.7)
+
+- **Unmistakable Back Navigation**: When on After Drop (including Demo), Header shows crystal-clear `← Back` button (ArrowLeft icon + "Back") returning to Before Drop. TraceDrop logo in Header becomes clickable button (`cursor-pointer`) when results are open — same back action.
+- **High-Contrast Tabs**: Active segmented tab = elevated card surface + strong border + primary ink; Inactive = readable secondary ink with hover elevation.
+- **High-Contrast Sort Toggle**: Same visual language as tabs — no wrapping, concise labels, clear active/inactive distinction in both themes.
+- **Tappable Category Pills**: Real button affordance via card surface + border + subtle bevel + hover darkening; horizontal scroll on mobile prevents cramped multi-row walls.
