@@ -4,6 +4,7 @@ import type { ParseResult, WorkerRequest, WorkerResponse } from "../types/chat";
 export interface UseChatParser {
   parseFile: (file: File) => void;
   parseText: (text: string, sourceName?: string) => void;
+  addFiles: (files: File[]) => void;
   reset: () => void;
   isParsing: boolean;
   result: ParseResult | null;
@@ -33,6 +34,7 @@ export function useChatParser(): UseChatParser {
   const discardNextRef = useRef(false);
   const queuedRef = useRef<PendingRequest | null>(null);
   const inFlightSourceNameRef = useRef<string | null>(null);
+  const currentSourcesRef = useRef<File[]>([]);
 
   const [isParsing, setIsParsing] = useState(false);
   const [result, setResult] = useState<ParseResult | null>(null);
@@ -75,7 +77,17 @@ export function useChatParser(): UseChatParser {
       discardNextRef.current = false;
       if (!stale) {
         if (response.type === "RESULT") {
-          setResult(sourceName ? { ...response.result, sourceName } : response.result);
+          // Worker returns ParseResult with sourceFiles array; PARSE_TEXT uses "Pasted text"
+          // as single sourceName. We normalize to sourceFiles array.
+          const result: ParseResult = response.result;
+          if (sourceName && result.sourceFiles.length === 1 && result.sourceFiles[0] === sourceName) {
+            // Already normalized
+            setResult(result);
+          } else if (sourceName) {
+            setResult({ ...result, sourceFiles: [sourceName] });
+          } else {
+            setResult(result);
+          }
           setError(null);
         } else {
           setResult(null);
@@ -107,6 +119,7 @@ export function useChatParser(): UseChatParser {
 
   const parseFile = useCallback(
     (file: File) => {
+      currentSourcesRef.current = [file];
       send({ request: { type: "PARSE_FILE", file }, sourceName: null });
     },
     [send],
@@ -114,12 +127,24 @@ export function useChatParser(): UseChatParser {
 
   const parseText = useCallback(
     (text: string, sourceName?: string) => {
+      currentSourcesRef.current = [];
       send({ request: { type: "PARSE_TEXT", text }, sourceName: sourceName ?? null });
     },
     [send],
   );
 
+  const addFiles = useCallback(
+    (files: File[]) => {
+      const newFiles = [...currentSourcesRef.current, ...files];
+      currentSourcesRef.current = newFiles;
+      const sourceNames = newFiles.map((f) => f.name);
+      send({ request: { type: "PARSE_FILES", files: newFiles, sourceNames }, sourceName: null });
+    },
+    [send],
+  );
+
   const reset = useCallback(() => {
+    currentSourcesRef.current = [];
     queuedRef.current = null;
     inFlightSourceNameRef.current = null;
     if (inFlightRef.current) discardNextRef.current = true; // drop the late response
@@ -128,5 +153,5 @@ export function useChatParser(): UseChatParser {
     setIsParsing(false);
   }, []);
 
-  return { parseFile, parseText, reset, isParsing, result, error };
+  return { parseFile, parseText, addFiles, reset, isParsing, result, error };
 }

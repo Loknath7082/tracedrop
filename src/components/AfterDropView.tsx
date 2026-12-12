@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Download, FileDown, Link2, Search, X } from "lucide-react";
+import { Download, FileDown, Link2, Plus, Search, X } from "lucide-react";
 import type { ExtractedLink, LinkCategory, ParseResult } from "../types/chat";
 import { exportBookmarks } from "../core/exporters/exportBookmarks";
 import { exportCsv } from "../core/exporters/exportCsv";
@@ -14,13 +14,15 @@ const PAGE_SIZE = 50;
 
 interface AfterDropViewProps {
   result: ParseResult;
+  onAddFiles: (files: File[]) => void;
   onToast: (message: string) => void;
 }
 
-export default function AfterDropView({ result, onToast }: AfterDropViewProps) {
+export default function AfterDropView({ result, onAddFiles, onToast }: AfterDropViewProps) {
   const [query, setQuery] = useState("");
   const [includeDuplicates, setIncludeDuplicates] = useState(false);
   const [category, setCategory] = useState<LinkCategory | "All">("All");
+  const [fileInputRef, setFileInputRef] = useState<HTMLInputElement | null>(null);
   // Pagination is keyed to the active filter set, so changing filters resets
   // to the first page without an effect-driven setState.
   const filterKey = `${query}\u0000${category}\u0000${includeDuplicates}`;
@@ -57,6 +59,7 @@ export default function AfterDropView({ result, onToast }: AfterDropViewProps) {
   const visible = filtered.slice(0, visibleCount);
   const remaining = filtered.length - visible.length;
   const hasActiveFilters = query.trim() !== "" || category !== "All";
+  const showSourceFile = result.sourceFiles.length > 1;
 
   const handleExportCsv = () => {
     downloadTextFile("tracedrop-links.csv", exportCsv(filtered), "text/csv;charset=utf-8");
@@ -87,16 +90,63 @@ export default function AfterDropView({ result, onToast }: AfterDropViewProps) {
     setCategory("All");
   };
 
+  const openAddFilesPicker = () => {
+    fileInputRef?.click();
+  };
+
+  const handleAddFilesChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    if (files.length > 0) {
+      onAddFiles(files);
+    }
+    if (event.target) event.target.value = "";
+  };
+
+  // Build merged source display
+  const sourceDisplay = useMemo(() => {
+    if (result.sourceFiles.length === 1) {
+      return result.sourceFiles[0];
+    }
+    return `${result.sourceFiles.length} chats merged`;
+  }, [result.sourceFiles]);
+
+  const sourceFilenames = useMemo(() => {
+    if (result.sourceFiles.length <= 1) return null;
+    return result.sourceFiles.join(", ");
+  }, [result.sourceFiles]);
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-ink">{result.sourceName}</p>
-          <p className="mt-0.5 font-mono text-[11px] uppercase tracking-wider text-muted">
-            Processed locally · zero network requests
-          </p>
+          <p className="truncate text-sm font-medium text-ink">{sourceDisplay}</p>
+          {sourceFilenames && (
+            <p className="mt-0.5 font-mono text-[11px] uppercase tracking-wider text-muted">{sourceFilenames}</p>
+          )}
+          {!sourceFilenames && (
+            <p className="mt-0.5 font-mono text-[11px] uppercase tracking-wider text-muted">
+              Processed locally · zero network requests
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={openAddFilesPicker}
+            className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs gap-1.5 flex items-center`}
+          >
+            <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+            Add Another Chat
+          </button>
+          <input
+            ref={setFileInputRef}
+            type="file"
+            accept=".txt,.zip"
+            multiple
+            className="hidden"
+            aria-label="Choose one or more .txt or .zip WhatsApp exports to merge"
+            onChange={handleAddFilesChange}
+          />
           <button
             type="button"
             onClick={handleExportCsv}
@@ -198,7 +248,7 @@ export default function AfterDropView({ result, onToast }: AfterDropViewProps) {
           </div>
         ) : (
           <>
-            <LinkList links={visible} onCopyLink={handleCopyLink} />
+            <LinkList links={visible} onCopyLink={handleCopyLink} showSourceFile={showSourceFile} />
             {remaining > 0 && (
               <div className="mt-4 flex justify-center">
                 <button

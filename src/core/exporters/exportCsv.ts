@@ -13,9 +13,9 @@ function csvCell(value: string): string {
 }
 
 export function exportCsv(links: ExtractedLink[]): string {
-  const header = ["URL", "Category", "Sender", "Timestamp", "Note", "Trackers Stripped", "Duplicate"];
+  const header = ["URL", "Category", "Source", "Sender", "Timestamp", "Note", "Trackers Stripped", "Duplicate"];
   const rows = links.map((l) =>
-    [l.url, l.category, l.sender, l.timestamp, l.note, String(l.trackersStripped), l.duplicate ? "yes" : "no"]
+    [l.url, l.category, l.sourceFile, l.sender, l.timestamp, l.note, String(l.trackersStripped), l.duplicate ? "yes" : "no"]
       .map(csvCell)
       .join(","),
   );

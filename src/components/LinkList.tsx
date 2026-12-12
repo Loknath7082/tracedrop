@@ -5,11 +5,16 @@ import { CARD, ICON_BUTTON } from "./classes";
 interface LinkListProps {
   links: ExtractedLink[];
   onCopyLink: (link: ExtractedLink) => void;
+  /** When >1 source files merged, show sourceFile in metadata. */
+  showSourceFile: boolean;
 }
 
 /** Quiet muted inline metadata — no colored row badges. */
-function metaParts(link: ExtractedLink): string[] {
+function metaParts(link: ExtractedLink, showSourceFile: boolean): string[] {
   const parts: string[] = [link.category];
+  if (showSourceFile && link.sourceFile) {
+    parts.push(link.sourceFile);
+  }
   if (link.trackersStripped > 0) {
     parts.push(`${link.trackersStripped} tracker${link.trackersStripped === 1 ? "" : "s"} stripped`);
   }
@@ -23,7 +28,7 @@ function metaParts(link: ExtractedLink): string[] {
  * Flat hairline rows inside one bevel card. URLs are ink/charcoal mono
  * (Burnt Amber on hover), Copy/Open are always visible — no hover-only controls.
  */
-export default function LinkList({ links, onCopyLink }: LinkListProps) {
+export default function LinkList({ links, onCopyLink, showSourceFile }: LinkListProps) {
   return (
     <div className={CARD}>
       {links.map((link, index) => (
@@ -62,7 +67,7 @@ export default function LinkList({ links, onCopyLink }: LinkListProps) {
               </a>
             </div>
           </div>
-          <p className="break-words text-xs text-muted">{metaParts(link).join(" · ")}</p>
+          <p className="break-words text-xs text-muted">{metaParts(link, showSourceFile).join(" · ")}</p>
           {link.note && <p className="break-words text-xs text-muted">“{link.note}”</p>}
         </div>
       ))}

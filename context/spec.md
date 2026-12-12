@@ -19,7 +19,8 @@ Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` /
 
 ### Inputs
 
-- Drag-and-drop / file picker accepting `.txt` and `.zip`.
+- Drag-and-drop / file picker accepting `.txt` and `.zip` (multiple files, up to 5 total `.txt` sources).
+- **Add Another Chat** button in After Drop to merge additional `.txt`/`.zip` files.
 - **Paste Chat Text** tab.
 - **Try Sample Chat** button.
 - Collapsible Android & iPhone WhatsApp export guide ("Without Media").
@@ -27,11 +28,13 @@ Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` /
 ### Parser (Web Worker)
 
 - `jszip` extraction + Android & iPhone message parser.
+- **Combined Zip Bomb guard**: total uncompressed size ≤ 50 MB and max 5 `.txt` sources across all merged files/zips.
 - Handles invisible Unicode (`\u200E`, `\u202F`).
 - Handles multi-line messages.
 - Strips trailing punctuation from URLs.
 - Detects `www.` bare links.
 - Detects Markdown links (`[label](url)`).
+- **Cross-file canonical deduplication** (YouTube Video ID, Instagram shortcode, normalized URL) with `sourceFile` attribution per link.
 
 ### Smart Deduplication & Cleaning
 
@@ -39,6 +42,7 @@ Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` /
 - Canonical deduplication by:
   - YouTube Video ID (`youtu.be`, `watch?v=`, `/shorts/`),
   - Instagram shortcode (`/p/`, `/reel/`, `/tv/`).
+- **Cross-file canonical deduplication** merges links from all loaded chats; `sourceFile` attribution stored per link.
 - Optional **Include Duplicates** toggle.
 - Short message note / context snippet stored per link.
 
@@ -48,7 +52,8 @@ Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` /
 - Auto-hiding category pills with counts: `YouTube`, `Instagram`, `GitHub`, `X`, `LinkedIn`, `Facebook`, `Shopping`, `Docs & Work`, `Learning & Reading`, `Other`.
 - Live search.
 - `Load More` pagination at 50 per page.
-- Exports: **CSV**, **Chrome Bookmarks `.html`**, **Copy All**.
+- Exports: **CSV** (includes `Source` column with formula-injection escaping), **Chrome Bookmarks `.html`**, **Copy All**.
+- When >1 chat source merged: `sourceFile` shown as quiet muted inline metadata in link list; After Drop title shows merged count + filenames.
 
 ## 5 Mandatory Security Controls
 
@@ -70,6 +75,9 @@ Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` /
 - CSV formula-injection cells (`=CMD`, `+1`, `-1`, `@SUM`, `\t=1`) safely prefixed.
 - Bookmarks `.html` escaping of `<script>"&'` in notes/URLs.
 - Zip Bomb guard rejecting > 50 MB uncompressed or > 5 `.txt` files.
+- **Cross-file merge & dedupe**: same YouTube ID / IG shortcode / normalized URL across `chat1.txt` and `chat2.txt` → 1 unique + 1 duplicate skipped, accurate combined stats.
+- **Source attribution**: `sourceFile` per link and CSV `Source` column including formula-injection escaping for malicious filenames like `=cmd.txt`.
+- **Combined guard**: rejects >5 total `.txt` sources across multiple files/zips and >50 MB combined uncompressed size.
 
 ## Testable Acceptance Criteria / Definition of Done (v1)
 

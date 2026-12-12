@@ -8,12 +8,17 @@ import { categorizeUrl } from "../categorizer/categorizeUrl";
  * Pipeline (mirrors `context/architecture.md`):
  *   Unicode normalize -> message split (Android & iPhone, multi-line join)
  *   -> ReDoS-safe URL extract -> protocol allowlist + param strip (cleanUrl)
- *   -> canonical dedupe -> categorize -> stats.
+ *   -> cross-file canonical dedupe -> categorize -> stats.
  */
 
 export interface ChatMessage {
   timestamp: string;
   sender: string;
+  text: string;
+}
+
+export interface ChatSource {
+  name: string;
   text: string;
 }
 
@@ -100,47 +105,63 @@ function buildNote(messageText: string): string {
 }
 
 /**
- * Parse a full WhatsApp chat text into links + stats.
+ * Parse a single WhatsApp chat text into links + stats.
+ * Used by the worker for PARSE_TEXT and PARSE_FILE (single file).
  * `sourceName` is the file name or "Pasted text".
  */
 export function parseChatText(text: string, sourceName: string): ParseResult {
-  const messages = splitMessages(text);
+  return parseMultipleChats([{ name: sourceName, text }]);
+}
+
+/**
+ * Parse multiple WhatsApp chat texts with cross-file canonical deduplication.
+ * Returns combined stats and links with `sourceFile` attribution.
+ */
+export function parseMultipleChats(sources: ChatSource[]): ParseResult {
   const links: ExtractedLink[] = [];
   const seen = new Set<string>();
   let duplicatesSkipped = 0;
   let trackingRemoved = 0;
   let privateTextsIgnored = 0;
 
-  for (const msg of messages) {
-    const raws = extractRawUrls(msg.text);
-    if (raws.length === 0) {
-      privateTextsIgnored += 1;
-      continue;
-    }
-    for (const raw of raws) {
-      const cleaned = cleanUrl(raw);
-      if (!cleaned) continue; // dangerous scheme / not a URL -> dropped
-      trackingRemoved += cleaned.trackersStripped;
-      const duplicate = seen.has(cleaned.canonicalKey);
-      if (duplicate) duplicatesSkipped += 1;
-      else seen.add(cleaned.canonicalKey);
-      links.push({
-        url: cleaned.url,
-        canonicalKey: cleaned.canonicalKey,
-        category: categorizeUrl(cleaned.url),
-        note: buildNote(msg.text),
-        sender: msg.sender,
-        timestamp: msg.timestamp,
-        trackersStripped: cleaned.trackersStripped,
-        duplicate,
-      });
+  for (const source of sources) {
+    const messages = splitMessages(source.text);
+    for (const msg of messages) {
+      const raws = extractRawUrls(msg.text);
+      if (raws.length === 0) {
+        privateTextsIgnored += 1;
+        continue;
+      }
+      for (const raw of raws) {
+        const cleaned = cleanUrl(raw);
+        if (!cleaned) continue; // dangerous scheme / not a URL -> dropped
+        trackingRemoved += cleaned.trackersStripped;
+        const duplicate = seen.has(cleaned.canonicalKey);
+        if (duplicate) {
+          duplicatesSkipped += 1;
+        } else {
+          seen.add(cleaned.canonicalKey);
+        }
+        links.push({
+          url: cleaned.url,
+          canonicalKey: cleaned.canonicalKey,
+          category: categorizeUrl(cleaned.url),
+          note: buildNote(msg.text),
+          sender: msg.sender,
+          timestamp: msg.timestamp,
+          trackersStripped: cleaned.trackersStripped,
+          duplicate,
+          sourceFile: source.name,
+        });
+      }
     }
   }
 
   const uniqueLinks = links.reduce((n, l) => n + (l.duplicate ? 0 : 1), 0);
+  const sourceFiles = [...new Set(sources.map((s) => s.name))];
   return {
     links,
     stats: { uniqueLinks, duplicatesSkipped, trackingRemoved, privateTextsIgnored },
-    sourceName,
+    sourceFiles,
   };
 }

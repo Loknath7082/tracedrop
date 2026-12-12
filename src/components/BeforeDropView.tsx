@@ -5,7 +5,7 @@ import { SAMPLE_CHAT_TEXT } from "../core/sampleChat";
 import { CARD, FOCUS_RING, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./classes";
 
 interface BeforeDropViewProps {
-  onParseFile: (file: File) => void;
+  onParseFiles: (files: File[]) => void;
   onParseText: (text: string, sourceName?: string) => void;
   onTrySample: () => void;
   isParsing: boolean;
@@ -15,12 +15,12 @@ interface BeforeDropViewProps {
 type Tab = "file" | "text";
 
 const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
-  { id: "file", label: "Drop File (.txt / .zip)" },
+  { id: "file", label: "Drop File(s) (.txt / .zip)" },
   { id: "text", label: "Paste Chat Text" },
 ];
 
 export default function BeforeDropView({
-  onParseFile,
+  onParseFiles,
   onParseText,
   onTrySample,
   isParsing,
@@ -35,16 +35,16 @@ export default function BeforeDropView({
   const openPicker = () => fileInputRef.current?.click();
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) onParseFile(file);
-    event.target.value = ""; // allow re-picking the same file
+    const files = Array.from(event.target.files ?? []);
+    if (files.length > 0) onParseFiles(files);
+    event.target.value = ""; // allow re-picking the same file(s)
   };
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setIsDragging(false);
-    const file = event.dataTransfer.files?.[0];
-    if (file) onParseFile(file);
+    const files = Array.from(event.dataTransfer.files ?? []);
+    if (files.length > 0) onParseFiles(files);
   };
 
   const tabButton = (id: Tab, label: string) => {
@@ -98,7 +98,7 @@ export default function BeforeDropView({
             }`}
           >
             <CloudUpload aria-hidden="true" className="h-8 w-8 text-muted" />
-            <p className="text-sm text-secondary">Drag &amp; drop your WhatsApp export here</p>
+            <p className="text-sm text-secondary">Drag &amp; drop one or more WhatsApp exports here</p>
             <p className="font-mono text-[11px] uppercase tracking-wider text-muted">
               .txt or .zip — never leaves this device
             </p>
@@ -110,7 +110,7 @@ export default function BeforeDropView({
                 className={PRIMARY_BUTTON}
               >
                 <FileText aria-hidden="true" className="h-4 w-4" />
-                Choose File
+                Choose File(s)
               </button>
               <button
                 type="button"
@@ -127,12 +127,13 @@ export default function BeforeDropView({
             ref={fileInputRef}
             type="file"
             accept=".txt,.zip"
+            multiple
             className="hidden"
-            aria-label="Choose a .txt or .zip WhatsApp export"
+            aria-label="Choose one or more .txt or .zip WhatsApp exports"
             onChange={handleFileChange}
           />
           <p className="mt-4 text-center font-mono text-[11px] uppercase tracking-wider text-muted">
-            &lt;= 50 MB uncompressed · max 5 .txt files · zero uploads
+            &lt;= 50 MB combined · max 5 .txt sources total · zero uploads
           </p>
         </div>
       ) : (

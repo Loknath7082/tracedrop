@@ -13,6 +13,7 @@ function makeLink(overrides: Partial<ExtractedLink>): ExtractedLink {
     timestamp: "01/12/2026, 10:00",
     trackersStripped: 0,
     duplicate: false,
+    sourceFile: "test.txt",
     ...overrides,
   };
 }
@@ -35,7 +36,7 @@ describe("exportCsv — formula-injection escaping (security control #4)", () =>
 
   it("emits a header row and CRLF line endings", () => {
     const csv = exportCsv([makeLink({})]);
-    expect(csv.startsWith("URL,Category,Sender,Timestamp,Note,Trackers Stripped,Duplicate\r\n")).toBe(true);
+    expect(csv.startsWith("URL,Category,Source,Sender,Timestamp,Note,Trackers Stripped,Duplicate\r\n")).toBe(true);
     expect(csv.endsWith("\r\n")).toBe(true);
   });
 });

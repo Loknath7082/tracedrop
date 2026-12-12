@@ -11,7 +11,7 @@ const TOAST_MS = 2400;
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
-  const { parseFile, parseText, reset, isParsing, result, error } = useChatParser();
+  const { parseText, addFiles, reset, isParsing, result, error } = useChatParser();
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -33,6 +33,10 @@ export default function App() {
     [parseText],
   );
   const handleNewChat = useCallback(() => reset(), [reset]);
+  const handleAddFiles = useCallback(
+    (files: File[]) => addFiles(files),
+    [addFiles],
+  );
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
@@ -44,10 +48,10 @@ export default function App() {
       />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-12" aria-busy={isParsing}>
         {result ? (
-          <AfterDropView result={result} onToast={showToast} />
+          <AfterDropView result={result} onAddFiles={handleAddFiles} onToast={showToast} />
         ) : (
           <BeforeDropView
-            onParseFile={parseFile}
+            onParseFiles={addFiles}
             onParseText={parseText}
             onTrySample={handleTrySample}
             isParsing={isParsing}

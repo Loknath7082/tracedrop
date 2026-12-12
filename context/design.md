@@ -67,16 +67,18 @@
 
 ### After Drop
 
-- Source meta + export actions (CSV / Bookmarks `.html` / Copy All).
+- Source meta + export actions (CSV / Bookmarks `.html` / Copy All). When >1 chat merged: title shows merged count + muted filenames list; single file shows filename.
+- **Add Another Chat** button (tactile secondary style: matte border, hover fill, zero color) to merge additional `.txt`/`.zip` files.
 - 4 stat cards.
 - Search input + `Include Duplicates` toggle.
 - Auto-hiding category pills with counts.
-- Flat hairline link list.
+- Flat hairline link list. When >1 chat source merged: append `sourceFile` to quiet muted inline metadata line (NO colored pills/badges).
 - `Load More` (50 per page).
 
 ## Anti-Clutter & Responsiveness Guardrails
 
 - No colored per-row tracker badges — show `2 trackers stripped` / `duplicate` as quiet muted inline metadata.
+- When >1 chat merged: `sourceFile` shown as quiet muted inline metadata (same line, no badges/pills).
 - Full desktop, keyboard/touchpad, and mobile (`375px`) parity.
 - Zero hover-only actions.
 - Zero horizontal scroll.

@@ -43,6 +43,8 @@ export interface ExtractedLink {
   trackersStripped: number;
   /** True when the same canonical key was already seen earlier in the chat. */
   duplicate: boolean;
+  /** Filename of the originating chat source (e.g., "chat1.txt"). */
+  sourceFile: string;
 }
 
 export interface ParseStats {
@@ -55,13 +57,14 @@ export interface ParseStats {
 export interface ParseResult {
   links: ExtractedLink[];
   stats: ParseStats;
-  /** File name or "Pasted text" — shown as source meta in the UI. */
-  sourceName: string;
+  /** All merged source filenames (e.g., ["chat1.txt", "chat2.zip"]). */
+  sourceFiles: string[];
 }
 
 export type WorkerRequest =
   | { type: "PARSE_FILE"; file: File }
-  | { type: "PARSE_TEXT"; text: string };
+  | { type: "PARSE_TEXT"; text: string }
+  | { type: "PARSE_FILES"; files: File[]; sourceNames: string[] };
 
 export type WorkerResponse =
   | { type: "RESULT"; result: ParseResult }
