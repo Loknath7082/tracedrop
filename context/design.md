@@ -89,6 +89,7 @@
 - **Tappable, uncluttered category pills** (M4.7): card surface + crisp 1px border + subtle bottom bevel (`bevel-sm`) + hover border darkening; active = solid matte ink. Increased spacing (`gap-2.5`, `px-3.5 py-1.5`). Mobile (< 640px): horizontal scroll (`flex-nowrap overflow-x-auto pb-1`), single row. Desktop: wraps cleanly (`sm:flex-wrap`).
 - **2-second scannable link rows** (M4.8):
   - **Row Top Line**: Bold readable domain (e.g. `instagram.com`, `dev.to`) + quiet muted inline metadata (`Instagram · Maya · 01/12/2026`), and if `trackingRemoved > 0`, show `1 tracker cleaned` in subtle Burnt Amber text (NO boxy row pills).
+  - **Offline 16px platform glyphs** (M4.10): `PlatformIcon` renders a 16x16 (`w-4 h-4 shrink-0`, `aria-hidden`) inline SVG / lucide glyph left of the bold domain (`inline-flex items-center gap-2`) — 100% offline, zero external favicon URLs, no background box; category pills stay color-free.
   - **Row Second Line**: Clean URL using `truncate` on single-line or clean URL wrapping (`overflow-wrap: anywhere` ONLY as fallback, never breaking short words awkwardly like `secon-d-post`), plus the message note cleanly below if present.
   - **Right Actions**: Clear labeled `Copy` (switches to `Copied!` for 1.5s per row) and `Open` buttons on desktop (`sm:inline`), compact icon buttons on `< 640px` mobile. Keep `target="_blank" rel="noopener noreferrer nofollow"`.
 - `Load More` (50 per page).

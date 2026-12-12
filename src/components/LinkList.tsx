@@ -1,6 +1,7 @@
 import { Copy, ExternalLink, Check } from "lucide-react";
 import { useState } from "react";
 import type { ExtractedLink } from "../types/chat";
+import PlatformIcon from "./PlatformIcon";
 import { CARD, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./classes";
 
 interface LinkListProps {
@@ -72,9 +73,12 @@ export default function LinkList({ links, onCopyLink, showSourceFile }: LinkList
             key={key}
             className={`flex flex-col gap-2 px-4 py-3 ${index > 0 ? "border-t border-hairline" : ""}`}
           >
-            {/* Top line: bold domain + quiet metadata */}
+            {/* Top line: offline platform glyph + bold domain + quiet metadata */}
             <div className="flex flex-wrap items-start gap-2">
-              <span className="font-semibold text-ink shrink-0">{domain}</span>
+              <span className="inline-flex items-center gap-2 shrink-0">
+                <PlatformIcon category={link.category} />
+                <span className="font-semibold text-ink">{domain}</span>
+              </span>
               <span className="text-xs flex-1 min-w-0 break-words">{metaParts}</span>
               {/* Right actions */}
               <div className="flex shrink-0 items-center gap-1.5 ml-auto">
