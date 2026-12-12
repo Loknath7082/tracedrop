@@ -1,0 +1,129 @@
+/**
+ * URL cleaner: trailing-punctuation strip, www. normalization, strict
+ * http/https protocol allowlist, tracking-param stripping (preserving v= / list=),
+ * and canonical dedupe keys (YouTube video ID, Instagram shortcode, normalized URL).
+ *
+ * All operations are linear-time string/URL operations — no catastrophic regex.
+ */
+
+export interface CleanedUrl {
+  url: string;
+  canonicalKey: string;
+  trackersStripped: number;
+}
+
+/** Exact tracking param names that are always stripped. */
+const TRACKING_EXACT = new Set([
+  "si",
+  "fbclid",
+  "igsh",
+  "ref",
+  "gclid",
+  "gbraid",
+  "wbraid",
+  "yclid",
+  "msclkid",
+  "mc_cid",
+  "mc_eid",
+]);
+
+/** Tracking param prefixes that are always stripped (utm_source, utm_medium, ...). */
+const TRACKING_PREFIXES = ["utm_"];
+
+/** Functional params that must NEVER be stripped. */
+const PRESERVED_PARAMS = new Set(["v", "list"]);
+
+/** Trailing characters stripped from a raw URL match: url. (url), url! url] ... */
+const TRAILING_PUNCTUATION = new Set([".", ",", "!", "?", ";", ":", "'", '"', ")", "]", "}", ">"]);
+
+function stripTrailingPunctuation(raw: string): string {
+  let s = raw;
+  for (;;) {
+    const last = s.at(-1);
+    if (last !== undefined && TRAILING_PUNCTUATION.has(last)) {
+      s = s.slice(0, -1);
+    } else {
+      return s;
+    }
+  }
+}
+
+function youtubeCanonicalKey(u: URL): string | null {
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  if (host === "youtu.be") {
+    const id = u.pathname.split("/").filter(Boolean)[0];
+    return id ? `yt:${id}` : null;
+  }
+  if (host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com")) {
+    if (u.pathname === "/watch") {
+      const v = u.searchParams.get("v");
+      return v ? `yt:${v}` : null;
+    }
+    const m = /^\/(shorts|embed|live|v)\/([A-Za-z0-9_-]+)/.exec(u.pathname);
+    if (m) return `yt:${m[2] ?? ""}`;
+    return null;
+  }
+  return null;
+}
+
+function instagramCanonicalKey(u: URL): string | null {
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  if (host === "instagram.com" || host.endsWith(".instagram.com")) {
+    const m = /^\/(p|reel|tv)\/([A-Za-z0-9_-]+)/.exec(u.pathname);
+    if (m) return `ig:${m[2] ?? ""}`;
+  }
+  return null;
+}
+
+function defaultCanonicalKey(u: URL): string {
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  const port = u.port ? `:${u.port}` : "";
+  const path = u.pathname === "/" ? "" : u.pathname;
+  // Hash fragments are ignored for dedupe (anchors rarely change the resource).
+  return `${u.protocol}//${host}${port}${path}${u.search}`;
+}
+
+function canonicalKeyFor(u: URL): string {
+  return youtubeCanonicalKey(u) ?? instagramCanonicalKey(u) ?? defaultCanonicalKey(u);
+}
+
+function stripTrackingParams(u: URL): number {
+  let removed = 0;
+  const keys = [...u.searchParams.keys()];
+  for (const key of keys) {
+    const lower = key.toLowerCase();
+    if (PRESERVED_PARAMS.has(lower)) continue;
+    const isTracker = TRACKING_EXACT.has(lower) || TRACKING_PREFIXES.some((p) => lower.startsWith(p));
+    if (isTracker) {
+      u.searchParams.delete(key);
+      removed += 1;
+    }
+  }
+  if (u.searchParams.toString() === "") u.search = "";
+  return removed;
+}
+
+/**
+ * Clean one raw URL candidate. Returns null when the URL is rejected
+ * (non-http(s) protocol, unparseable, or not a URL at all).
+ */
+export function cleanUrl(raw: string): CleanedUrl | null {
+  let candidate = stripTrailingPunctuation(raw.trim());
+  if (candidate.length === 0) return null;
+  if (/^www\./i.test(candidate)) candidate = `https://${candidate}`;
+
+  let u: URL;
+  try {
+    u = new URL(candidate);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+
+  const trackersStripped = stripTrackingParams(u);
+  return {
+    url: u.toString(),
+    canonicalKey: canonicalKeyFor(u),
+    trackersStripped,
+  };
+}

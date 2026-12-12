@@ -6,7 +6,8 @@
   - Verification status: PASS — all 6 files exist; content scan clean.
 - [x] **M1 — Project Scaffold.** Vite + React + TS (`strict: true`) + Tailwind CSS v4 + `lucide-react` + `jszip` + Vitest + ESLint + `public/_headers`.
   - Verification status: PASS — `npx tsc --noEmit`, `npm run lint`, `npm run test` (1/1), `npm run build` all exit 0; `dist/_headers` emitted; fonts self-hosted as local woff2 (zero external requests).
-- [ ] **M2 — Core Engine + Web Worker + Golden Vitest Suite.** Parser, cleaner, dedupe, categorizer, CSV/Bookmarks exporters, Zip Bomb guard — all unit-tested green before UI wiring.
+- [x] **M2 — Core Engine + Web Worker + Golden Vitest Suite.** Parser, cleaner, dedupe, categorizer, CSV/Bookmarks exporters, Zip Bomb guard — all unit-tested green before UI wiring.
+  - Verification status: PASS — `npx tsc --noEmit`, `npm run lint`, `npm run test` (79/79 across 7 files), `npm run build` all exit 0.
 - [ ] **M3 — 60-30-10 Craft UI.** `Before Drop` / `After Drop` states, Light/Dark theme, mobile 375px parity, Sample Chat, exports wired.
 - [ ] **M4 — Final QA, Security Audit, Production Build & Cloudflare Pages Deployment Verification.** All 4 verification commands green; CSP headers verified live; zero network requests confirmed.
 
@@ -16,3 +17,6 @@
 
 - 2026-12-12 — Locked brand **TraceDrop** and the 60-30-10 luxury craft palette (Warm Pearl light / Deep Obsidian dark, Burnt Amber accent restricted to 2–3 tiny spots); all prior project naming is retired and must never appear in any file.
 - 2026-12-12 — Chose `@fontsource-variable/inter` + `@fontsource-variable/jetbrains-mono` (self-hosted variable fonts bundled by Vite) instead of Google Fonts so the strict CSP (`default-src 'self'`, `connect-src 'none'`) allows zero external font requests — 100% offline guarantee holds.
+- 2026-12-12 | Tracking-param denylist = si, fbclid, igsh, ref, gclid, gbraid, wbraid, yclid, msclkid, mc_cid, mc_eid + `utm_*` prefix; `v=` and `list=` explicitly preserved | Locked by spec.md (YouTube playlist links must survive dedupe) | Revisit only when human updates spec.md.
+- 2026-12-12 | Zip Bomb guard checks BOTH declared metadata size and actual decompressed bytes (jszip types hide `_data.uncompressedSize`, read defensively) | spec.md requires both checks; lying zip metadata must still be caught | Revisit if jszip exposes typed uncompressedSize.
+- 2026-12-12 | Worker scope typed via local structural interface instead of lib.webworker | TS 6 DOM lib no longer ships DedicatedWorkerGlobalScope; avoids DOM/WebWorker lib conflicts | Revisit if tsconfig lib set changes.

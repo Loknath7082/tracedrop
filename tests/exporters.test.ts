@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import { exportCsv } from "../src/core/exporters/exportCsv";
+import { escapeHtml, exportBookmarks } from "../src/core/exporters/exportBookmarks";
+import type { ExtractedLink } from "../src/types/chat";
+
+function makeLink(overrides: Partial<ExtractedLink>): ExtractedLink {
+  return {
+    url: "https://example.com/",
+    canonicalKey: "https://example.com/",
+    category: "Other",
+    note: "",
+    sender: "Maya",
+    timestamp: "01/12/2026, 10:00",
+    trackersStripped: 0,
+    duplicate: false,
+    ...overrides,
+  };
+}
+
+describe("exportCsv — formula-injection escaping (security control #4)", () => {
+  it.each(["=CMD|1+1", "+1", "-1", "@SUM(A1:A2)", "\t=1", "\r=2"])(
+    "prefixes dangerous cell %j with a single quote",
+    (note) => {
+      const csv = exportCsv([makeLink({ note })]);
+      const dataRow = csv.split("\r\n")[1] ?? "";
+      expect(dataRow).toContain(`'${note}`);
+      expect(dataRow).not.toMatch(/(^|,)=/);
+    },
+  );
+
+  it("applies RFC 4180 quoting for commas, quotes and newlines", () => {
+    const csv = exportCsv([makeLink({ note: 'say "hi", ok\nnext' })]);
+    expect(csv).toContain('"say ""hi"", ok\nnext"');
+  });
+
+  it("emits a header row and CRLF line endings", () => {
+    const csv = exportCsv([makeLink({})]);
+    expect(csv.startsWith("URL,Category,Sender,Timestamp,Note,Trackers Stripped,Duplicate\r\n")).toBe(true);
+    expect(csv.endsWith("\r\n")).toBe(true);
+  });
+});
+
+describe("exportBookmarks — HTML entity escaping (security control #2)", () => {
+  it("escapes & < > \" ' in URLs and notes", () => {
+    const link = makeLink({
+      url: 'https://evil.example/?q="><script>alert(1)</script>&\'',
+      note: "<script>\"&'</script>",
+    });
+    const html = exportBookmarks([link]);
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("&quot;");
+    expect(html).toContain("&#39;");
+    expect(html).toContain("&amp;");
+    expect(html).toContain('HREF="https://evil.example/?q=&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;&amp;&#39;"');
+  });
+
+  it("produces a valid Netscape bookmark file skeleton", () => {
+    const html = exportBookmarks([makeLink({ url: "https://example.com/x", note: "Example" })]);
+    expect(html).toContain("<!DOCTYPE NETSCAPE-Bookmark-file-1>");
+    expect(html).toContain("<DL><p>");
+    expect(html).toContain('HREF="https://example.com/x"');
+    expect(html).toContain("</DL><p>");
+  });
+
+  it("escapeHtml covers all five entities", () => {
+    expect(escapeHtml(`&<>"'`)).toBe("&amp;&lt;&gt;&quot;&#39;");
+  });
+});
