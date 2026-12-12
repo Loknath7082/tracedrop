@@ -177,10 +177,10 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
           <input
             ref={setFileInputRef}
             type="file"
-            accept=".txt,.zip"
+            accept=".txt,.zip,.json,.html"
             multiple
             className="hidden"
-            aria-label="Choose one or more .txt or .zip WhatsApp exports to merge"
+            aria-label="Choose one or more WhatsApp (.txt, .zip) or Telegram (.json, .html) exports to merge"
             onChange={handleAddFilesChange}
           />
           <button

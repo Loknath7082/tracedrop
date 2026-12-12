@@ -67,8 +67,8 @@ export default function BeforeDropView({
 
   return (
     <div>
-      <h1 className="text-center text-2xl font-semibold tracking-tight text-ink sm:text-3xl max-w-[28ch] mx-auto">
-        Get all links from your WhatsApp chat.
+      <h1 className="text-center text-2xl font-semibold tracking-tight text-ink sm:text-3xl max-w-[32ch] mx-auto">
+        Get all links from your WhatsApp &amp; Telegram chats.
       </h1>
       <p className="mx-auto mt-2 max-w-[32ch] text-center text-sm text-secondary sm:text-base">
         Removes duplicate links and tracking junk — 100% offline on your device.
@@ -103,9 +103,9 @@ export default function BeforeDropView({
               <div className="absolute inset-0 rounded-full bg-accent/10 dark:bg-accent/20" aria-hidden="true" />
               <CloudUpload aria-hidden="true" className="h-8 w-8 text-secondary relative" />
             </div>
-            <p className="text-sm font-medium text-ink">Drop your WhatsApp chat file here</p>
+            <p className="text-sm font-medium text-ink">Drop your chat export file here</p>
             <p className="font-mono text-[11px] uppercase tracking-wider text-secondary">
-              Works with .txt or .zip · Never leaves your device
+              WhatsApp (.txt, .zip) or Telegram (.json, .html) · Never leaves your device
             </p>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
               <button
@@ -122,10 +122,10 @@ export default function BeforeDropView({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".txt,.zip"
+            accept=".txt,.zip,.json,.html"
             multiple
             className="hidden"
-            aria-label="Choose one or more .txt or .zip WhatsApp exports"
+            aria-label="Choose one or more WhatsApp (.txt, .zip) or Telegram (.json, .html) chat exports"
             onChange={handleFileChange}
           />
           <p className="mt-4 text-center font-mono text-[11px] uppercase tracking-wider text-secondary">
@@ -202,7 +202,7 @@ export default function BeforeDropView({
           aria-expanded={guideOpen}
           className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium text-secondary hover:bg-subtle ${FOCUS_RING} rounded-xl`}
         >
-          <span>How to export a WhatsApp chat (Without Media)</span>
+          <span>How to export a chat</span>
           <ChevronDown
             aria-hidden="true"
             className={`h-4 w-4 shrink-0 transition-transform ${guideOpen ? "rotate-180" : ""}`}
@@ -211,7 +211,7 @@ export default function BeforeDropView({
         {guideOpen && (
           <div className="space-y-4 border-t border-hairline px-4 py-4 text-sm text-secondary">
             <div>
-              <p className="font-medium text-ink">Android</p>
+              <p className="font-medium text-ink">WhatsApp — Android</p>
               <ol className="mt-1 list-decimal space-y-1 pl-5">
                 <li>Open the chat → ⋮ menu → More → Export chat.</li>
                 <li>
@@ -222,13 +222,28 @@ export default function BeforeDropView({
               </ol>
             </div>
             <div>
-              <p className="font-medium text-ink">iPhone</p>
+              <p className="font-medium text-ink">WhatsApp — iPhone</p>
               <ol className="mt-1 list-decimal space-y-1 pl-5">
                 <li>Open the chat → tap the contact name at the top → scroll down → Export Chat.</li>
                 <li>
                   Choose Without Media and save the <span className="font-mono text-xs">.txt</span> file.
                 </li>
                 <li>Drop that file above — nothing is uploaded anywhere.</li>
+              </ol>
+            </div>
+            <div>
+              <p className="font-medium text-ink">Telegram Desktop</p>
+              <ol className="mt-1 list-decimal space-y-1 pl-5">
+                <li>Open the chat → ⋮ menu → Export chat history.</li>
+                <li>Uncheck Photos, Videos, and all media types.</li>
+                <li>
+                  Choose <span className="font-mono text-xs">JSON</span> or{" "}
+                  <span className="font-mono text-xs">HTML</span> as the format → Export.
+                </li>
+                <li>
+                  Drop the <span className="font-mono text-xs">result.json</span> or{" "}
+                  <span className="font-mono text-xs">messages.html</span> above.
+                </li>
               </ol>
             </div>
           </div>

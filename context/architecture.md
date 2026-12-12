@@ -13,13 +13,16 @@ src/
   workers/
     chatParser.worker.ts        # Web Worker entry: unzip + parse heavy lifting
   core/
-    parser/                     # Android & iPhone message parsing, message splitting
+    parser/
+      chatParser.ts             # Android & iPhone WhatsApp parsing, message splitting, cross-file dedupe
+      telegramParser.ts         # Telegram Desktop .json & .html parsing (DOM-free, ReDoS-safe) + auto-detect router
+      zipExtractor.ts           # jszip extraction + streaming Zip Bomb guard (.txt/.json/.html)
     cleaner/                    # URL cleanup: protocol allowlist, param strip, trailing punctuation
     categorizer/                # Category pills classification
-    exporters/                  # CSV, Chrome Bookmarks .html, Copy All
+    exporters/                  # CSV, Chrome Bookmarks .html, Markdown .md, Copy All
     sampleChat.ts               # "Try Sample Chat" fixture
   components/                   # React UI components (Dropzone, StatCards, Pills, LinkList, ...)
-tests/                          # Vitest unit tests (golden messy cases)
+tests/                          # Vitest unit tests (golden messy cases + adversarial)
 ```
 
 ## Typed Web Worker Message Contract
@@ -63,12 +66,13 @@ interface ParseStats {
 
 ## Parser Pipeline (linear, deterministic, inside the Web Worker)
 
-1. **Unzip + Combined Zip Bomb Guard** — total uncompressed ≤ 50 MB, max 5 `.txt` sources across all merged files/zips; clean error state if exceeded.
+0. **Auto-Detect Router** — each source file routed by extension: `.txt` → WhatsApp, `.json`/`.html` → Telegram Desktop (M5); cross-app files share one dedupe pipeline.
+1. **Unzip + Combined Zip Bomb Guard** — total uncompressed ≤ 50 MB, max 5 chat files (`.txt`/`.json`/`.html`) across all merged files/zips; raw `.json`/`.html` size checked before reading; clean error state if exceeded.
 2. **Unicode Normalize** — strip/handle `\u200E`, `\u202F`.
-3. **Message Split** — Android & iPhone formats; multi-line messages joined.
-4. **ReDoS-safe URL Extract** — linear regex; `www.` bare URLs; Markdown `[label](url)` links; trailing punctuation stripped.
+3. **Message Split** — Android & iPhone formats (WhatsApp); Telegram JSON `messages[]` (string/array text + `text_entities`) or Telegram HTML message blocks (DOM-free linear scan); multi-line messages joined.
+4. **ReDoS-safe URL Extract** — linear regex; `www.` bare URLs; Markdown `[label](url)` links; Telegram `<a href>` + `text_link` hrefs; trailing punctuation stripped; HTML entities decoded.
 5. **Protocol Allowlist + Param Strip** — only `http:`/`https:`; remove `si`, `fbclid`, `utm_*`, `igsh`, `ref`, `gclid`; preserve `v=`, `list=`.
-6. **Cross-File Canonical Dedupe** — by YouTube Video ID, Instagram shortcode, normalized URL; `sourceFile` attribution per link.
+6. **Cross-File Canonical Dedupe** — by YouTube Video ID, Instagram shortcode, normalized URL; `sourceFile` attribution per link (works across WhatsApp + Telegram).
 7. **Categorize** — into the locked category pills.
 8. **Stats** — unique links, duplicates skipped, trackers removed, private texts ignored (combined across all sources).
 

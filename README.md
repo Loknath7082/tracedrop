@@ -1,8 +1,8 @@
 # TraceDrop
 
-**WhatsApp Chat Link Extractor & URL Cleaner**
+**WhatsApp & Telegram Chat Link Extractor & URL Cleaner**
 
-> Drop a WhatsApp chat. Get clean, tracker-free links — 100% offline in your browser.
+> Drop a WhatsApp or Telegram chat. Get clean, tracker-free links — 100% offline in your browser.
 
 ## 🔒 Privacy Promise
 
@@ -37,20 +37,21 @@ npm run build
 ## ✨ Features
 
 ### Input Methods
-- Drag-and-drop / file picker for `.txt` and `.zip` WhatsApp exports (up to 5 files, 50 MB combined)
-- **Add Another Chat** button to incrementally merge additional exports
+- Drag-and-drop / file picker for WhatsApp `.txt`/`.zip` and Telegram `.json`/`.html` exports (up to 5 chat files, 50 MB combined)
+- **Add Another Chat** button to incrementally merge additional exports (WhatsApp + Telegram mixed)
 - Paste Chat Text tab
 - Try Sample Chat button
-- Collapsible Android & iPhone "Without Media" export guide
+- Collapsible export guide: WhatsApp Android/iPhone (Without Media) + Telegram Desktop (JSON or HTML)
 
 ### Parser (Web Worker)
-- `jszip` extraction + Android & iPhone message parsing
-- **Combined Zip Bomb guard**: ≤50 MB uncompressed, ≤5 `.txt` sources across all merged files
+- `jszip` extraction + Android & iPhone WhatsApp message parsing
+- **Telegram Desktop support**: `result.json` (text entities, text_link hrefs) and `messages.html` (DOM-free linear scan, `<a href>` extraction, `&amp;` entity decoding) — ReDoS-safe, no DOM APIs
+- **Combined Zip Bomb guard**: ≤50 MB uncompressed, ≤5 chat files (`.txt`/`.json`/`.html`) across all merged files
 - Handles invisible Unicode (`\u200E`, `\u202F`)
 - Multi-line message support
 - Strips trailing punctuation from URLs
 - Detects `www.` bare links and Markdown `[label](url)` links
-- **Cross-file canonical deduplication** (YouTube Video ID, Instagram shortcode, normalized URL) with `sourceFile` attribution per link
+- **Cross-file / cross-app canonical deduplication** (YouTube Video ID, Instagram shortcode, normalized URL) with `sourceFile` attribution per link — WhatsApp + Telegram chats merge seamlessly
 
 ### Smart Deduplication & Cleaning
 - Tracking-param denylist: `si`, `fbclid`, `utm_*`, `igsh`, `ref`, `gclid` — **preserving `v=` and `list=`**
@@ -70,7 +71,7 @@ npm run build
 ### 5 Mandatory Security Controls
 1. **Strict protocol allowlist** (`http:`/`https:` only) + `target="_blank" rel="noopener noreferrer nofollow"` on all external links
 2. **HTML entity escaping** in Chrome Bookmarks `.html` export (`& < > " '`)
-3. **Zip Bomb guard** in Web Worker: ≤50 MB uncompressed, ≤5 `.txt` files (clean error state)
+3. **Zip Bomb guard** in Web Worker: ≤50 MB uncompressed, ≤5 chat files (`.txt`/`.json`/`.html`) (clean error state)
 4. **CSV formula-injection escaping**: prefix cells starting with `=`, `+`, `-`, `@`, `\t`, `\r` with `'` (applies to `Source` column filenames too)
 5. **Linear ReDoS-safe URL regex** + strict HTTP CSP (`connect-src 'none'`, `frame-ancestors 'none'`) via `public/_headers`
 
@@ -156,7 +157,11 @@ All 93 tests pass, covering:
 - Zip Bomb guard (>50 MB / >5 `.txt` files)
 - **Cross-file merge & dedupe** (same YouTube ID / IG shortcode / normalized URL across files)
 - **Source attribution** (`sourceFile` per link, CSV `Source` column with escaping)
-- **Combined guard** (rejects >5 total `.txt` sources / >50 MB combined across files/zips)
+- **Combined guard** (rejects >5 total chat sources / >50 MB combined across files/zips)
+- **Telegram JSON**: string/array text entities, `text_link` hrefs, `link` type, `text_entities`, tracker stripping, private messages
+- **Telegram HTML**: `<a href>` extraction, `&amp;` decoding preserving `v=`/`list=` while stripping `si=`, sender (`from_name`) & date extraction, DOM-free ReDoS-safe parsing
+- **Cross-app merge**: WhatsApp `.txt` + Telegram `.json`/`.html` with cross-file YouTube/IG dedupe, accurate `sourceFile` & CSV `Source` column
+- **Adversarial**: malicious `text_link` hrefs (`javascript:`, `data:`) rejected, malformed JSON clean error, prototype pollution JSON safe, XSS in `.html` rejected/escaped, 500 KB malformed HTML < 500ms, combined >5 files / >50 MB guard across mixed formats
 
 ## 📝 License
 MIT — built for privacy-first link extraction.

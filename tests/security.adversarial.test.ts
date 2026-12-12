@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
-import { extractTextsFromZip } from "../src/core/parser/zipExtractor";
+import { extractTextsFromZip, MAX_CHAT_FILES } from "../src/core/parser/zipExtractor";
 import { cleanUrl } from "../src/core/cleaner/urlCleaner";
 import { parseMultipleChats } from "../src/core/parser/chatParser";
+import { parseTelegramJson, parseTelegramHtml } from "../src/core/parser/telegramParser";
 import { exportCsv } from "../src/core/exporters/exportCsv";
 import { escapeHtml, exportBookmarks } from "../src/core/exporters/exportBookmarks";
 import type { ExtractedLink } from "../src/types/chat";
@@ -252,7 +253,7 @@ describe("Security: Combined Zip Guard Across Multiple Files", () => {
       zipMany.file(`chat${i}.txt`, "content");
     }
     const manyBuffer = await zipMany.generateAsync({ type: "arraybuffer" });
-    await expect(extractTextsFromZip(manyBuffer)).rejects.toThrow(/maximum 5 allowed/);
+    await expect(extractTextsFromZip(manyBuffer)).rejects.toThrow(/maximum 5 allowed|6 chat files/);
   });
 
   it("rejects combined uncompressed size >50 MB across multiple files (caught by metadata or streaming guard)", async () => {
@@ -274,5 +275,149 @@ describe("Security: Bookmarks Export Edge Cases", () => {
   it("handles empty note (falls back to URL) with escaping", () => {
     const html = exportBookmarks([makeLink({ note: "", url: 'https://evil.com"><script>' })]);
     expect(html).toContain("&quot;&gt;&lt;script&gt;");
+  });
+});
+
+// ─── M5: Telegram adversarial security tests ────────────────────────────────
+
+function tgJson(messages: unknown[]): string {
+  return JSON.stringify({ name: "T", type: "personal_chat", id: 1, messages });
+}
+
+describe("Security M5: Telegram JSON adversarial", () => {
+  it("rejects text_link href javascript:alert(1)", () => {
+    const result = parseTelegramJson(
+      tgJson([
+        { id: 1, type: "message", date: "2026-12-01T10:00:00", from: "E", text: [{ type: "text_link", text: "x", href: "javascript:alert(1)" }] },
+      ]),
+      "result.json",
+    );
+    expect(result.stats.uniqueLinks).toBe(0);
+    expect(result.links).toHaveLength(0);
+  });
+
+  it("rejects text_link href data:text/html", () => {
+    const result = parseTelegramJson(
+      tgJson([
+        { id: 1, type: "message", date: "2026-12-01T10:00:00", from: "E", text: [{ type: "text_link", text: "x", href: "data:text/html,<script>alert(1)</script>" }] },
+      ]),
+      "result.json",
+    );
+    expect(result.stats.uniqueLinks).toBe(0);
+  });
+
+  it("rejects obfuscated javascript: with whitespace/case", () => {
+    const hrefs = ["JaVaScRiPt:alert(1)", "java\tscript:alert(1)", "java\nscript:alert(1)", "vbscript:msgbox(1)"];
+    for (const href of hrefs) {
+      const result = parseTelegramJson(
+        tgJson([
+          { id: 1, type: "message", date: "2026-12-01T10:00:00", from: "E", text: [{ type: "text_link", text: "x", href }] },
+        ]),
+        "result.json",
+      );
+      expect(result.stats.uniqueLinks).toBe(0);
+    }
+  });
+
+  it("malformed/truncated JSON returns clean error without crashing", () => {
+    const badInputs = ["{", "{not json", '{"messages": [', '{"messages": [{"text":', "", "null", "[]"];
+    for (const bad of badInputs) {
+      expect(() => parseTelegramJson(bad, "result.json")).toThrow();
+    }
+  });
+
+  it("prototype pollution JSON (__proto__) does not pollute Object.prototype", () => {
+    const malicious = `{"__proto__":{"polluted":true},"messages":[{"id":1,"type":"message","date":"2026-12-01T10:00:00","from":"A","text":"https://example.com"}]}`;
+    const result = parseTelegramJson(malicious, "result.json");
+    expect(result.stats.uniqueLinks).toBe(1);
+    expect(Object.hasOwn(Object.prototype, "polluted")).toBe(false);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it("constructor as message key is safe", () => {
+    const json = tgJson([
+      { id: 1, type: "message", date: "2026-12-01T10:00:00", from: "constructor", text: "https://example.com" },
+    ]);
+    const result = parseTelegramJson(json, "result.json");
+    expect(result.links[0]?.sender).toBe("constructor");
+  });
+});
+
+describe("Security M5: Telegram HTML adversarial", () => {
+  const wrap = (inner: string) => `<div class="messages">${inner}</div>`;
+
+  it("rejects <a href=\"javascript:alert(1)\">", () => {
+    const html = wrap(`<div class="message default"><div class="from_name">E</div><div class="date" title="t">x</div><div class="text"><a href="javascript:alert(1)">c</a></div></div>`);
+    const result = parseTelegramHtml(html, "messages.html");
+    expect(result.stats.uniqueLinks).toBe(0);
+  });
+
+  it("rejects <a href=\"data:text/html,...\">", () => {
+    const html = wrap(`<div class="message default"><div class="from_name">E</div><div class="date" title="t">x</div><div class="text"><a href="data:text/html,<script>alert(1)</script>">c</a></div></div>`);
+    const result = parseTelegramHtml(html, "messages.html");
+    expect(result.stats.uniqueLinks).toBe(0);
+  });
+
+  it("XSS payload in href is neutralized (no raw script in URL)", () => {
+    const html = wrap(`<div class="message default"><div class="from_name">E</div><div class="date" title="t">x</div><div class="text"><a href="https://evil.com"><script>alert(1)</script>">x</a></div></div>`);
+    const result = parseTelegramHtml(html, "messages.html");
+    for (const l of result.links) {
+      expect(l.url).not.toContain("<script>");
+      expect(l.url.toLowerCase()).not.toContain("javascript:");
+    }
+  });
+
+  it("500 KB malformed HTML string parses in < 500 ms (ReDoS-safe)", () => {
+    // Unclosed tags, many <a without href, long text — no catastrophic backtracking
+    const chunk = `<div class="message"><div class="text"><a ${"x".repeat(100)}="y">${"A".repeat(150)}`;
+    const big = wrap(chunk.repeat(3000));
+    expect(big.length).toBeGreaterThan(400 * 1024);
+
+    const start = performance.now();
+    const result = parseTelegramHtml(big, "big.html");
+    const elapsed = performance.now() - start;
+    expect(elapsed).toBeLessThan(500);
+    expect(result).toBeDefined();
+  });
+
+  it("nested/malformed tags do not crash parser", () => {
+    const html = wrap(`<div class="message"><div class="text"><a href="https://example.com"><b><i>nested</b></i></a>`);
+    const result = parseTelegramHtml(html, "m.html");
+    expect(result.links.length).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("Security M5: Combined guard across mixed formats", () => {
+  it("zip with mixed .txt/.json/.html entries counts toward MAX_CHAT_FILES", async () => {
+    const zip = new JSZip();
+    for (let i = 1; i <= 6; i++) {
+      if (i <= 2) zip.file(`chat${i}.txt`, "x");
+      else if (i <= 4) zip.file(`export${i}.json`, "{}");
+      else zip.file(`messages${i}.html`, "<html></html>");
+    }
+    const buf = await zip.generateAsync({ type: "arraybuffer" });
+    await expect(extractTextsFromZip(buf)).rejects.toThrow(new RegExp(`${MAX_CHAT_FILES} chat files|max`));
+  });
+
+  it("zip with only .json and .html (no .txt) is accepted", async () => {
+    const zip = new JSZip();
+    zip.file("result.json", JSON.stringify({ messages: [] }));
+    zip.file("messages.html", '<div class="messages"></div>');
+    const buf = await zip.generateAsync({ type: "arraybuffer" });
+    const texts = await extractTextsFromZip(buf);
+    expect(texts).toHaveLength(2);
+    expect(texts.map((t) => t.name).sort()).toEqual(["messages.html", "result.json"]);
+  });
+
+  it("zip with zero chat files still rejects", async () => {
+    const zip = new JSZip();
+    zip.file("photo.jpg", "binary");
+    zip.file("readme.md", "hi");
+    const buf = await zip.generateAsync({ type: "arraybuffer" });
+    await expect(extractTextsFromZip(buf)).rejects.toThrow(/No chat file/);
+  });
+
+  it("MAX_CHAT_FILES constant is 5", () => {
+    expect(MAX_CHAT_FILES).toBe(5);
   });
 });

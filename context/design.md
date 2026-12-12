@@ -70,11 +70,11 @@
 - Compact SEO H1 + tagline.
 - The Dropzone card is the hero centerpiece.
 - Zero decorative hero images.
-- Collapsible export guide (Android & iPhone, "Without Media").
-- **High-contrast input tabs** (M4.7): `Upload File` (Upload icon) / `Paste Messages` (ClipboardPaste icon) in a segmented control with strong border + elevated active surface + primary ink text (active) vs readable secondary ink (inactive). `.txt` / `.zip` only.
-- **Plain English Hero H1** (M4.8): `Get all links from your WhatsApp chat.`
+- Collapsible export guide (Android & iPhone WhatsApp "Without Media" + Telegram Desktop JSON/HTML (M5)).
+- **High-contrast input tabs** (M4.7): `Upload File` (Upload icon) / `Paste Messages` (ClipboardPaste icon) in a segmented control with strong border + elevated active surface + primary ink text (active) vs readable secondary ink (inactive). Accepts `.txt` / `.zip` / `.json` / `.html` (M5).
+- **Plain English Hero H1** (M4.8, updated M5): `Get all links from your WhatsApp & Telegram chats.`
 - **Plain English Subtitle** (M4.8): `Removes duplicate links and tracking junk — 100% offline on your device.`
-- **Dropzone** (M4.8): Clearly visible dashed border (`border-2 border-dashed`) shifting to Burnt Amber on drag/hover, with a soft tinted circle behind the upload icon. Main text: `Drop your WhatsApp chat file here`. Subtext: `Works with .txt or .zip · Never leaves your device`. Footer: `Up to 5 files (50 MB max) · Free & Private`.
+- **Dropzone** (M4.8, updated M5): Clearly visible dashed border (`border-2 border-dashed`) shifting to Burnt Amber on drag/hover, with a soft tinted circle behind the upload icon. Main text: `Drop your chat export file here`. Subtext: `WhatsApp (.txt, .zip) or Telegram (.json, .html) · Never leaves your device`. Footer: `Up to 5 files (50 MB max) · Free & Private`.
 - **Demo trigger** (M4.8): Clean subtle secondary pill button below Dropzone: `Try with a sample chat →` (zero sparkles icon).
 
 ### After Drop
@@ -83,7 +83,7 @@
 - **Auto-hiding Sender Filter** (M4.9): clean tactile `<select>` dropdown (`All Senders` + sorted sender options, `INPUT_BASE` styling) rendered only when ≥ 2 unique senders; hidden entirely for 1-sender self-chats. Filters visible links, `Copy {N} Links`, and all exports.
 - **`Add Chat` button hidden on Sample Chat** (M4.9): when viewing the built-in sample, the Add Chat button is not rendered so users cannot merge real data into demo data. Label uses `<Plus />` icon + `Add Chat` (no literal `+`).
 - **Subtitle** (M4.8): `Cleaned on your device · Nothing uploaded`
-- **Add Another Chat** button (tactile secondary style: matte border, hover fill, zero color) to merge additional `.txt`/`.zip` files. Label: `+ Add Chat`.
+- **Add Another Chat** button (tactile secondary style: matte border, hover fill, zero color) to merge additional `.txt`/`.zip`/`.json`/`.html` files (M5). Label: `Add Chat` (Plus icon).
 - 4 stat cards with **plain English labels** (M4.8): `Links Found`, `Duplicates Removed`, `Trackers Cleaned`, `Messages Ignored`. Compact on mobile (`p-3`, slightly tighter number size) so links appear higher above the fold.
 - Search input + `Include Duplicates` toggle + **Newest / Oldest sort toggle** (M4.7): single-line segmented control with `whitespace-nowrap`, concise labels, high-contrast active/inactive states — `Newest` reverses WhatsApp's chronological order (recent first), `Oldest` preserves export order. All exports respect active sort + filter.
 - **Tappable, uncluttered category pills** (M4.7): card surface + crisp 1px border + subtle bottom bevel (`bevel-sm`) + hover border darkening; active = solid matte ink. Increased spacing (`gap-2.5`, `px-3.5 py-1.5`). Mobile (< 640px): horizontal scroll (`flex-nowrap overflow-x-auto pb-1`), single row. Desktop: wraps cleanly (`sm:flex-wrap`).

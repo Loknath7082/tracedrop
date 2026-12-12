@@ -4,22 +4,25 @@ import JSZip from "jszip";
  * Pure jszip helper — takes raw bytes so it is directly testable in Vitest (node).
  *
  * Zip Bomb guard (security control #3 from `context/spec.md`):
- *   - more than MAX_TXT_FILES .txt entries        -> reject
- *   - total uncompressed .txt size > MAX_TOTAL_BYTES (metadata AND actual
- *     decompressed byte length are both checked)  -> reject
- *   - corrupted / non-zip input                    -> clear error
- *   - archive with zero .txt files                 -> clear error
+ *   - more than MAX_CHAT_FILES chat files (.txt/.json/.html)  -> reject
+ *   - total uncompressed chat size > MAX_TOTAL_BYTES (metadata AND actual
+ *     decompressed byte length are both checked)               -> reject
+ *   - corrupted / non-zip input                                -> clear error
+ *   - archive with zero chat files                             -> clear error
  *   - **Streaming guard**: cumulative decompressed bytes tracked chunk-by-chunk
  *     with immediate abort when limit exceeded (prevents lying metadata DoS).
  */
 
-export const MAX_TXT_FILES = 5;
+export const MAX_CHAT_FILES = 5;
 export const MAX_TOTAL_BYTES = 50 * 1024 * 1024; // 50 MB
 
 export interface ZipTextFile {
   name: string;
   content: string;
 }
+
+/** Supported chat file extensions. */
+const CHAT_EXTENSIONS = /\.(txt|json|html?)$/i;
 
 /**
  * Sanitize a filename from a zip entry:
@@ -58,14 +61,14 @@ export async function extractTextsFromZip(data: ArrayBuffer | Uint8Array): Promi
   }
 
   const entries = Object.values(zip.files)
-    .filter((f) => !f.dir && /\.txt$/i.test(f.name))
+    .filter((f) => !f.dir && CHAT_EXTENSIONS.test(f.name))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   if (entries.length === 0) {
-    throw new Error('No .txt chat file found inside the .zip — export the WhatsApp chat "Without Media" so the archive contains a .txt file.');
+    throw new Error('No chat file (.txt, .json, or .html) found inside the .zip — export the chat so the archive contains a supported file.');
   }
-  if (entries.length > MAX_TXT_FILES) {
-    throw new Error(`Zip Bomb guard: archive contains ${entries.length} .txt files (maximum ${MAX_TXT_FILES} allowed).`);
+  if (entries.length > MAX_CHAT_FILES) {
+    throw new Error(`Zip Bomb guard: archive contains ${entries.length} chat files (maximum ${MAX_CHAT_FILES} allowed).`);
   }
 
   // jszip's bundled types hide the internal _data.uncompressedSize — read it defensively.

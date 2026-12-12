@@ -19,10 +19,10 @@ describe("zipExtractor — happy path", () => {
 });
 
 describe("zipExtractor — Zip Bomb guard (security control #3)", () => {
-  it("rejects archives with more than 5 .txt files", async () => {
+  it("rejects archives with more than 5 chat files", async () => {
     const files: Record<string, string> = {};
     for (let i = 1; i <= 6; i++) files[`chat${i}.txt`] = `content ${i}`;
-    await expect(extractTextsFromZip(await makeZip(files))).rejects.toThrow(/6 \.txt files/);
+    await expect(extractTextsFromZip(await makeZip(files))).rejects.toThrow(/6 chat files/);
   });
 
   it("rejects archives whose uncompressed .txt size exceeds 50 MB", async () => {
@@ -31,9 +31,9 @@ describe("zipExtractor — Zip Bomb guard (security control #3)", () => {
     await expect(extractTextsFromZip(buf)).rejects.toThrow(/50 MB/);
   }, 60000);
 
-  it("rejects archives with zero .txt files", async () => {
+  it("rejects archives with zero chat files", async () => {
     const buf = await makeZip({ "photo.jpg": "jpeg", "readme.md": "hi" });
-    await expect(extractTextsFromZip(buf)).rejects.toThrow(/No \.txt chat file/);
+    await expect(extractTextsFromZip(buf)).rejects.toThrow(/No chat file/);
   });
 
   it("rejects corrupted / non-zip input with a clear error", async () => {

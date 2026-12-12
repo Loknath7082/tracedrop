@@ -4,7 +4,7 @@
 
 ## Goal
 
-Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` / `.zip` exports or pasted chat text — **100% locally in the browser**.
+Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` / `.zip` exports, Telegram Desktop `.json` / `.html` exports, or pasted chat text — **100% locally in the browser**.
 
 ## Strict Non-Goals (v1)
 
@@ -19,16 +19,19 @@ Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` /
 
 ### Inputs
 
-- Drag-and-drop / file picker accepting `.txt` and `.zip` (multiple files, up to 5 total `.txt` sources).
-- **Add Another Chat** button in After Drop to merge additional `.txt`/`.zip` files.
+- Drag-and-drop / file picker accepting `.txt`, `.zip`, `.json`, and `.html` (multiple files, up to 5 total chat sources; WhatsApp and Telegram files merge seamlessly).
+- **Add Another Chat** button in After Drop to merge additional `.txt`/`.zip`/`.json`/`.html` files.
 - **Paste Chat Text** tab.
 - **Try Sample Chat** button.
-- Collapsible Android & iPhone WhatsApp export guide ("Without Media").
+- Collapsible export guide: Android & iPhone WhatsApp ("Without Media") + Telegram Desktop (JSON or HTML).
 
 ### Parser (Web Worker)
 
-- `jszip` extraction + Android & iPhone message parser.
-- **Combined Zip Bomb guard**: total uncompressed size ≤ 50 MB and max 5 `.txt` sources across all merged files/zips.
+- `jszip` extraction + Android & iPhone WhatsApp message parser + Telegram Desktop parser.
+- **Telegram JSON** (`result.json`): `messages[]` with `text` as string or array of entity objects (`{type:'link', text}`, `{type:'text_link', text, href}`), plus `text_entities[]`; safe `JSON.parse` with prototype-pollution guard.
+- **Telegram HTML** (`messages.html`): DOM-free linear scan (no `DOMParser`/`innerHTML`), extracts message blocks, `from_name`, `title="..."` dates, `<a href>` links with HTML entity decoding (`&amp;` etc.), and bare URLs — ReDoS-safe.
+- **Auto-detect router**: each source file routed by extension (`.txt` → WhatsApp, `.json`/`.html` → Telegram); cross-app merging with shared canonical dedupe.
+- **Combined Zip Bomb guard**: total uncompressed size ≤ 50 MB and max 5 chat files (`.txt`/`.json`/`.html`) across all merged files/zips; raw `.json`/`.html` size checked before reading into memory.
 - Handles invisible Unicode (`\u200E`, `\u202F`).
 - Handles multi-line messages.
 - Strips trailing punctuation from URLs.
@@ -60,7 +63,7 @@ Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` /
 
 1. Strict `http:` / `https:` protocol allowlist + `target="_blank" rel="noopener noreferrer nofollow"` on all external links.
 2. HTML entity escaping (`& < > " '`) in the Chrome Bookmarks `.html` export.
-3. **Zip Bomb guard** inside the Web Worker: total uncompressed size ≤ 50 MB and max 5 `.txt` files (clean error state if exceeded).
+3. **Zip Bomb guard** inside the Web Worker: total uncompressed size ≤ 50 MB and max 5 chat files (`.txt`/`.json`/`.html`) (clean error state if exceeded).
 4. **CSV formula-injection escaping:** prefix cells starting with `=`, `+`, `-`, `@`, `\t`, `\r` with `'`.
 5. Linear, ReDoS-safe URL regex + strict HTTP CSP (`connect-src 'none'`, `frame-ancestors 'none'`) in `public/_headers`.
 
@@ -75,10 +78,13 @@ Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` /
 - Instagram `/reel/CODE/?igsh=1` + `/p/CODE/?utm_source=ig` deduped to 1.
 - CSV formula-injection cells (`=CMD`, `+1`, `-1`, `@SUM`, `\t=1`) safely prefixed.
 - Bookmarks `.html` escaping of `<script>"&'` in notes/URLs.
-- Zip Bomb guard rejecting > 50 MB uncompressed or > 5 `.txt` files.
+- Zip Bomb guard rejecting > 50 MB uncompressed or > 5 chat files.
 - **Cross-file merge & dedupe**: same YouTube ID / IG shortcode / normalized URL across `chat1.txt` and `chat2.txt` → 1 unique + 1 duplicate skipped, accurate combined stats.
+- **Cross-app merge (M5)**: WhatsApp `chat.txt` + Telegram `result.json` / `messages.html` sharing the same YouTube ID / IG shortcode → deduped to 1 unique + 1 duplicate, accurate `sourceFile` & CSV `Source` column.
+- **Telegram JSON**: string `text`, array `text` (`text_link` with `href`, `link`), `text_entities`, tracker stripping, private messages ignored, malformed JSON → clean error, prototype-pollution-safe.
+- **Telegram HTML**: `<a href>` extraction, `&amp;` decoding preserving `v=`/`list=` while stripping `si=`, sender (`from_name`) & date extraction, `javascript:`/`data:` hrefs rejected, 500 KB malformed HTML < 500 ms.
 - **Source attribution**: `sourceFile` per link and CSV `Source` column including formula-injection escaping for malicious filenames like `=cmd.txt`.
-- **Combined guard**: rejects >5 total `.txt` sources across multiple files/zips and >50 MB combined uncompressed size.
+- **Combined guard**: rejects >5 total chat sources (`.txt`/`.json`/`.html`) across multiple files/zips and >50 MB combined uncompressed size.
 
 ## Testable Acceptance Criteria / Definition of Done (v1)
 
