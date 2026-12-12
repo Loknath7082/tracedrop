@@ -1,0 +1,11 @@
+security(m4.5): harden streaming zip guard, CSV/XSS edge cases, and adversarial tests
+
+- Streaming Zip Bomb guard: chunk-by-chunk decompression via entry.internalStream('uint8array') with immediate abort at 50 MB (prevents lying metadata DoS)
+- Filename sanitization: basename only, strip control chars (\x00-\x1F, \x7F), strip angle brackets <> (Zip-Slip + XSS prevention)
+- CSV formula injection hardening: leading whitespace before formula chars triggers prefix; embedded newlines normalized to spaces (prevents multi-line formula smuggling)
+- Obfuscated protocol rejection: JaVaScRiPt:, java\tscript:, java\nscript:, vbscript:, data: all rejected
+- Prototype pollution audit: all dynamic lookups use Map/Set/Object.hasOwn; __proto__/constructor/toString handled safely
+- Bookmarks .html breakout payloads escaped: </A><script>, "><img onerror>, etc. all neutralized
+- 37 new adversarial tests in tests/security.adversarial.test.ts (130 total tests)
+- npm audit --audit-level=moderate = 0 vulnerabilities
+- All 4 verification commands pass

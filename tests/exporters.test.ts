@@ -20,18 +20,22 @@ function makeLink(overrides: Partial<ExtractedLink>): ExtractedLink {
 
 describe("exportCsv — formula-injection escaping (security control #4)", () => {
   it.each(["=CMD|1+1", "+1", "-1", "@SUM(A1:A2)", "\t=1", "\r=2"])(
-    "prefixes dangerous cell %j with a single quote",
+    "prefixes dangerous cell %j with a single quote (after whitespace/normalization)",
     (note) => {
       const csv = exportCsv([makeLink({ note })]);
       const dataRow = csv.split("\r\n")[1] ?? "";
-      expect(dataRow).toContain(`'${note}`);
+      // Note: \r and \n are normalized to space before formula check
+      // So \r=2 becomes " =2" (space + =) which still gets prefixed
+      const expectedPrefix = note.replace(/\r|\n/g, " ");
+      expect(dataRow).toContain(`'${expectedPrefix}`);
       expect(dataRow).not.toMatch(/(^|,)=/);
     },
   );
 
-  it("applies RFC 4180 quoting for commas, quotes and newlines", () => {
+  it("applies RFC 4180 quoting for commas and quotes (newlines normalized to spaces)", () => {
     const csv = exportCsv([makeLink({ note: 'say "hi", ok\nnext' })]);
-    expect(csv).toContain('"say ""hi"", ok\nnext"');
+    // Newlines are normalized to spaces for security (prevents multi-line formula smuggling)
+    expect(csv).toContain('"say ""hi"", ok next"');
   });
 
   it("emits a header row and CRLF line endings", () => {

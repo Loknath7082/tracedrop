@@ -39,14 +39,19 @@ async function handleRequest(request: WorkerRequest): Promise<ParseResult> {
           const texts = await extractTextsFromZip(buffer);
           totalTxtFiles += texts.length;
           for (const t of texts) {
+            // extractTextsFromZip already enforces the streaming guard
             totalBytes += new TextEncoder().encode(t.content).length;
             if (totalBytes > MAX_TOTAL_BYTES) {
               throw new Error(`Combined Zip Bomb guard: decompressed size exceeds the 50 MB limit.`);
             }
-            sources.push({ name: sourceName, text: t.content });
+            sources.push({ name: t.name, text: t.content }); // Use sanitized name from extractor
           }
         } else if (/\.txt$/i.test(file.name)) {
           totalTxtFiles += 1;
+          // Check raw .txt file size BEFORE reading (prevents allocating huge strings)
+          if (file.size > MAX_TOTAL_BYTES) {
+            throw new Error(`Combined Zip Bomb guard: .txt file "${sourceName}" exceeds the 50 MB limit.`);
+          }
           const text = await file.text();
           totalBytes += new TextEncoder().encode(text).length;
           if (totalBytes > MAX_TOTAL_BYTES) {
@@ -74,6 +79,10 @@ async function handleRequest(request: WorkerRequest): Promise<ParseResult> {
         return parseChatText(combined, fileName);
       }
       if (/\.txt$/i.test(fileName)) {
+        // Check raw .txt file size BEFORE reading
+        if (file.size > MAX_TOTAL_BYTES) {
+          throw new Error(`Zip Bomb guard: .txt file "${fileName}" exceeds the 50 MB limit.`);
+        }
         const text = await file.text();
         return parseChatText(text, fileName);
       }
