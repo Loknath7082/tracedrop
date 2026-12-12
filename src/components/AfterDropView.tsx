@@ -132,7 +132,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
           )}
           {!sourceFilenames && (
             <p className="mt-0.5 font-mono text-[11px] uppercase tracking-wider text-muted">
-              Processed locally · zero network requests
+              Cleaned on your device · Nothing uploaded
             </p>
           )}
         </div>
@@ -143,7 +143,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
             className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs gap-1.5 flex items-center`}
           >
             <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-            Add Another Chat
+            + Add Chat
           </button>
           <input
             ref={setFileInputRef}
@@ -161,7 +161,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
             className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs`}
           >
             <Download aria-hidden="true" className="h-3.5 w-3.5" />
-            Export CSV
+            Download CSV
           </button>
           <button
             type="button"
@@ -170,7 +170,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
             className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs`}
           >
             <FileDown aria-hidden="true" className="h-3.5 w-3.5" />
-            Bookmarks .html
+            Save Bookmarks
           </button>
           <button
             type="button"

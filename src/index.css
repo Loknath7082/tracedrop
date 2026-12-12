@@ -6,33 +6,33 @@
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Light (Warm Pearl) — 60-30-10 luxury craft */
-  --color-canvas: #f6f5f2;
+  /* Light (Warm Pearl) — 60-30-10 ergonomic craft */
+  --color-canvas: #f6f5f1;
   --color-card: #ffffff;
-  --color-subtle: #eeede8;
-  --color-hairline: #e2e0d8;
-  --color-strong: #c9c6bc;
-  --color-bevel: #dcdad1;
-  --color-ink: #0e1311;
+  --color-subtle: #f0efe9;
+  --color-hairline: #ddd9d0;
+  --color-strong: #c5c0b5;
+  --color-bevel: #d8d4ca;
+  --color-ink: #18181b;
   --color-url: #1f2623;
-  --color-secondary: #555b57;
-  --color-muted: #7c827e;
+  --color-secondary: #52525b;
+  --color-muted: #64646e;
   --color-accent: #b45309;
 }
 
 .dark {
-  /* Dark (Deep Obsidian) — 60-30-10 luxury craft */
-  --color-canvas: #0a0c0b;
-  --color-card: #141817;
-  --color-subtle: #1b201e;
-  --color-hairline: #232927;
-  --color-strong: #363f3c;
-  --color-bevel: #050606;
-  --color-ink: #f5f7f6;
-  --color-url: #e3e7e5;
-  --color-secondary: #9aa39e;
-  --color-muted: #6c7570;
-  --color-accent: #d97706;
+  /* Dark (Soft Charcoal) — ergonomic, never pitch black */
+  --color-canvas: #121316;
+  --color-card: #1b1d22;
+  --color-subtle: #23262e;
+  --color-hairline: #2a2d35;
+  --color-strong: #3a3e4a;
+  --color-bevel: #0a0b0e;
+  --color-ink: #f4f4f5;
+  --color-url: #e4e4e7;
+  --color-secondary: #a1a1aa;
+  --color-muted: #71717a;
+  --color-accent: #f59e0b;
 }
 
 @utility bevel {

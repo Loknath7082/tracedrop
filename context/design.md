@@ -2,49 +2,51 @@
 
 > This file is **Human-Locked (Read-Only)**. Do not edit autonomously. See `AGENTS.md` for the permission rule.
 
-## 60-30-10 Luxury Craft System
+## 60-30-10 Ergonomic Craft System
 
 ### Light (Warm Pearl)
 
 | Token | Value | Use |
 |---|---|---|
-| Canvas | `#F6F5F2` | Page background |
+| Canvas | `#F6F5F1` | Page background |
 | Card Surface | `#FFFFFF` | Cards, dropzone |
-| Subtle | `#EEEDE8` | Subtle fills / hover |
-| Hairline Border | `#E2E0D8` | Default 1px borders |
-| Strong Border | `#C9C6BC` | Emphasized borders |
-| Physical Bottom Bevel | `#DCDAD1` | `box-shadow: 0 2px 0 0` bevel |
-| Primary Ink | `#0E1311` | Headings, primary controls |
+| Subtle | `#F0EFE9` | Subtle fills / hover |
+| Crisp Border | `#DDD9D0` | Default 1px borders |
+| Strong Border | `#C5C0B5` | Emphasized borders |
+| Physical Bottom Bevel | `#D8D4CA` | `box-shadow: 0 2px 0 0` bevel |
+| Primary Ink | `#18181B` | Headings, primary controls |
 | URL Charcoal | `#1F2623` | Link text |
-| Secondary | `#555B57` | Secondary text |
-| Muted | `#7C827E` | Quiet metadata |
+| Secondary Text | `#52525B` | Secondary text (never lighter) |
+| Muted | `#64646E` | Quiet metadata |
 
-### Dark (Deep Obsidian)
+### Dark (Soft Charcoal — replaces harsh pitch black)
 
 | Token | Value | Use |
 |---|---|---|
-| Canvas | `#0A0C0B` | Page background |
-| Card Surface | `#141817` | Cards, dropzone |
-| Subtle | `#1B201E` | Subtle fills / hover |
-| Hairline Border | `#232927` | Default 1px borders |
-| Strong Border | `#363F3C` | Emphasized borders |
-| Physical Bottom Bevel | `#050606` | `box-shadow: 0 2px 0 0` bevel |
-| Primary Ink | `#F5F7F6` | Headings, primary controls |
-| URL Ink | `#E3E7E5` | Link text |
-| Secondary | `#9AA39E` | Secondary text |
-| Muted | `#6C7570` | Quiet metadata |
+| Canvas | `#121316` | Page background |
+| Elevated Card | `#1B1D22` | Cards, dropzone |
+| Subtle | `#23262E` | Subtle fills / hover |
+| Crisp Border | `#2A2D35` | Default 1px borders |
+| Strong Border | `#3A3E4A` | Emphasized borders |
+| Physical Bottom Bevel | `#0A0B0E` | `box-shadow: 0 2px 0 0` bevel |
+| Primary Text | `#F4F4F5` | Headings, primary controls |
+| URL Ink | `#E4E4E7` | Link text |
+| Secondary Text | `#A1A1AA` | Secondary text (no readable metadata dimmer) |
+| Muted | `#71717A` | Quiet metadata |
 
 ### Primary Controls
 
-`Choose File`, `Extract Links`, `Copy {N} Links`, and the active category pill: **solid matte ink-black** (`#0E1311` Light / `#F5F7F6` Dark). **Zero colored buttons.**
+`Choose File`, `Extract Links`, `Copy {N} Links`, and the active category pill: **solid matte ink** (`#18181B` Light / `#F4F4F5` Dark). **Zero colored buttons.**
 
 ### Accent
 
-**Burnt Amber** (`#B45309` Light / `#D97706` Dark) — strictly restricted to 2–3 tiny spots:
+**Burnt Amber** (`#B45309` Light / `#F59E0B` Dark) — strictly restricted to:
 
-1. Header logo dot.
-2. `Tracking Removed` stat number.
-3. Input focus ring and URL hover color.
+1. Header brand dot.
+2. `Trackers Cleaned` stat number.
+3. Inline `N tracker(s) cleaned` text in link rows.
+4. Drag-hover border on dropzone.
+5. Input focus rings and URL hover color.
 
 ## Typography
 
@@ -70,31 +72,37 @@
 - Zero decorative hero images.
 - Collapsible export guide (Android & iPhone, "Without Media").
 - **High-contrast input tabs** (M4.7): `Upload File` (Upload icon) / `Paste Messages` (ClipboardPaste icon) in a segmented control with strong border + elevated active surface + primary ink text (active) vs readable secondary ink (inactive). `.txt` / `.zip` only.
-- **Refined Hero H1** (M4.7): `Clean links from any WhatsApp chat.` — balanced max-width so no orphan word hangs on line 2.
-- **Refined Subtitle** (M4.7): `Strip trackers & merge duplicates — 100% offline in your browser.`
-- **High-contrast Demo link** (M4.7): `See how it works (Demo) →` in primary ink (`font-medium underline underline-offset-4`) with Burnt Amber hover — clearly clickable in both Light and Dark modes.
+- **Plain English Hero H1** (M4.8): `Get all links from your WhatsApp chat.`
+- **Plain English Subtitle** (M4.8): `Removes duplicate links and tracking junk — 100% offline on your device.`
+- **Dropzone** (M4.8): Clearly visible dashed border (`border-2 border-dashed`) shifting to Burnt Amber on drag/hover, with a soft tinted circle behind the upload icon. Main text: `Drop your WhatsApp chat file here`. Subtext: `Works with .txt or .zip · Never leaves your device`. Footer: `Up to 5 files (50 MB max) · Free & Private`.
+- **Demo trigger** (M4.8): Clean subtle secondary pill button below Dropzone: `Try with a sample chat →` (zero sparkles icon).
 
 ### After Drop
 
 - Source meta + export actions (CSV / Bookmarks `.html` / Copy `{N} Links`). When >1 chat merged: title shows merged count + muted filenames list; single file shows filename.
-- **Add Another Chat** button (tactile secondary style: matte border, hover fill, zero color) to merge additional `.txt`/`.zip` files.
-- 4 stat cards.
+- **Subtitle** (M4.8): `Cleaned on your device · Nothing uploaded`
+- **Add Another Chat** button (tactile secondary style: matte border, hover fill, zero color) to merge additional `.txt`/`.zip` files. Label: `+ Add Chat`.
+- 4 stat cards with **plain English labels** (M4.8): `Links Found`, `Duplicates Removed`, `Trackers Cleaned`, `Messages Ignored`. Compact on mobile (`p-3`, slightly tighter number size) so links appear higher above the fold.
 - Search input + `Include Duplicates` toggle + **Newest / Oldest sort toggle** (M4.7): single-line segmented control with `whitespace-nowrap`, concise labels, high-contrast active/inactive states — `Newest` reverses WhatsApp's chronological order (recent first), `Oldest` preserves export order. All exports respect active sort + filter.
 - **Tappable, uncluttered category pills** (M4.7): card surface + crisp 1px border + subtle bottom bevel (`bevel-sm`) + hover border darkening; active = solid matte ink. Increased spacing (`gap-2.5`, `px-3.5 py-1.5`). Mobile (< 640px): horizontal scroll (`flex-nowrap overflow-x-auto pb-1`), single row. Desktop: wraps cleanly (`sm:flex-wrap`).
-- Flat hairline link list. When >1 chat source merged: append `sourceFile` to quiet muted inline metadata line (NO colored pills/badges).
+- **2-second scannable link rows** (M4.8):
+  - **Row Top Line**: Bold readable domain (e.g. `instagram.com`, `dev.to`) + quiet muted inline metadata (`Instagram · Maya · 01/12/2026`), and if `trackingRemoved > 0`, show `1 tracker cleaned` in subtle Burnt Amber text (NO boxy row pills).
+  - **Row Second Line**: Clean URL using `truncate` on single-line or clean URL wrapping (`overflow-wrap: anywhere` ONLY as fallback, never breaking short words awkwardly like `secon-d-post`), plus the message note cleanly below if present.
+  - **Right Actions**: Clear labeled `Copy` (switches to `Copied!` for 1.5s per row) and `Open` buttons on desktop (`sm:inline`), compact icon buttons on `< 640px` mobile. Keep `target="_blank" rel="noopener noreferrer nofollow"`.
 - `Load More` (50 per page).
+
+## Navigation & Affordance (M4.7 + M4.8)
+
+- **Grounded Navbar** (M4.8): Full-width header with subtle bottom border and `max-w-4xl` inner container. Always keep `TraceDrop` brand mark (clickable to return Home) + clear readable badge `100% Private · Offline` on BOTH Home and Results views. On Results view, keep crisp `← Back` button on the right next to the Light/Dark toggle.
+- **Unmistakable Back Navigation** (M4.7): When on After Drop (including Demo), Header shows crystal-clear `← Back` button (ArrowLeft icon + "Back") returning to Before Drop. TraceDrop logo in Header becomes clickable button (`cursor-pointer`) when results are open — same back action.
+- **High-Contrast Tabs** (M4.7): Active segmented tab = elevated card surface + strong border + primary ink; Inactive = readable secondary ink with hover elevation.
+- **High-Contrast Sort Toggle** (M4.7): Same visual language as tabs — no wrapping, concise labels, clear active/inactive distinction in both themes.
+- **Tappable Category Pills** (M4.7): Real button affordance via card surface + border + subtle bevel + hover darkening; horizontal scroll on mobile prevents cramped multi-row walls.
 
 ## Anti-Clutter & Responsiveness Guardrails
 
-- No colored per-row tracker badges — show `2 trackers stripped` / `duplicate` as quiet muted inline metadata.
+- No colored per-row tracker badges — show `N tracker(s) cleaned` / `duplicate` as quiet muted inline metadata (Burnt Amber only for tracker count).
 - When >1 chat merged: `sourceFile` shown as quiet muted inline metadata (same line, no badges/pills).
-- Full desktop, keyboard/touchpad, and mobile (`375px`) parity.
+- Full desktop, keyboard/touchpad, and mobile (`360px`) parity.
 - Zero hover-only actions.
 - Zero horizontal scroll.
-
-## Navigation & Affordance (M4.7)
-
-- **Unmistakable Back Navigation**: When on After Drop (including Demo), Header shows crystal-clear `← Back` button (ArrowLeft icon + "Back") returning to Before Drop. TraceDrop logo in Header becomes clickable button (`cursor-pointer`) when results are open — same back action.
-- **High-Contrast Tabs**: Active segmented tab = elevated card surface + strong border + primary ink; Inactive = readable secondary ink with hover elevation.
-- **High-Contrast Sort Toggle**: Same visual language as tabs — no wrapping, concise labels, clear active/inactive distinction in both themes.
-- **Tappable Category Pills**: Real button affordance via card surface + border + subtle bevel + hover darkening; horizontal scroll on mobile prevents cramped multi-row walls.

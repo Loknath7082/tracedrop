@@ -68,10 +68,10 @@ export default function BeforeDropView({
   return (
     <div>
       <h1 className="text-center text-2xl font-semibold tracking-tight text-ink sm:text-3xl max-w-[28ch] mx-auto">
-        Clean links from any WhatsApp chat.
+        Get all links from your WhatsApp chat.
       </h1>
       <p className="mx-auto mt-2 max-w-[32ch] text-center text-sm text-secondary sm:text-base">
-        Strip trackers &amp; merge duplicates — 100% offline in your browser.
+        Removes duplicate links and tracking junk — 100% offline on your device.
       </p>
 
       <div className="mt-6 flex justify-center">
@@ -93,14 +93,19 @@ export default function BeforeDropView({
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
-            className={`flex flex-col items-center justify-center gap-3 border border-dashed px-6 py-10 text-center transition-colors rounded-lg ${
-              isDragging ? "border-ink bg-subtle" : "border-strong hover:bg-subtle"
+            className={`flex flex-col items-center justify-center gap-3 border-2 border-dashed px-6 py-10 text-center transition-colors rounded-lg relative ${
+              isDragging
+                ? "border-accent bg-amber-50 dark:bg-amber-900/20"
+                : "border-strong hover:border-accent hover:bg-subtle"
             }`}
           >
-            <CloudUpload aria-hidden="true" className="h-8 w-8 text-muted" />
-            <p className="text-sm text-secondary">Drag &amp; drop one or more WhatsApp exports here</p>
-            <p className="font-mono text-[11px] uppercase tracking-wider text-muted">
-              .txt or .zip — never leaves this device
+            <div className="relative flex items-center justify-center">
+              <div className="absolute inset-0 rounded-full bg-accent/10 dark:bg-accent/20" aria-hidden="true" />
+              <CloudUpload aria-hidden="true" className="h-8 w-8 text-secondary relative" />
+            </div>
+            <p className="text-sm font-medium text-ink">Drop your WhatsApp chat file here</p>
+            <p className="font-mono text-[11px] uppercase tracking-wider text-secondary">
+              Works with .txt or .zip · Never leaves your device
             </p>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
               <button
@@ -123,8 +128,8 @@ export default function BeforeDropView({
             aria-label="Choose one or more .txt or .zip WhatsApp exports"
             onChange={handleFileChange}
           />
-          <p className="mt-4 text-center font-mono text-[11px] uppercase tracking-wider text-muted">
-            &lt;= 50 MB combined · max 5 .txt sources total · zero uploads
+          <p className="mt-4 text-center font-mono text-[11px] uppercase tracking-wider text-secondary">
+            Up to 5 files (50 MB max) · Free &amp; Private
           </p>
         </div>
       ) : (
@@ -184,9 +189,9 @@ export default function BeforeDropView({
           type="button"
           onClick={onTrySample}
           disabled={isParsing}
-          className="font-medium text-ink underline underline-offset-4 hover:text-accent focus-visible:outline-2 focus-visible:outline-accent rounded transition-colors"
+          className={`${SECONDARY_BUTTON} px-4 py-2 text-sm`}
         >
-          See how it works (Demo) →
+          Try with a sample chat →
         </button>
       </div>
 

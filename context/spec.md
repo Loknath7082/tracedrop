@@ -48,7 +48,7 @@ Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` /
 
 ### UI & Exports
 
-- 4 plain-English stat cards: `Unique Links Found`, `Duplicates Skipped`, `Tracking Removed`, `Private Texts Ignored`.
+- 4 plain-English stat cards: `Links Found`, `Duplicates Removed`, `Trackers Cleaned`, `Messages Ignored`.
 - Auto-hiding category pills with counts: `YouTube`, `Instagram`, `GitHub`, `X`, `LinkedIn`, `Facebook`, `Shopping`, `Docs & Work`, `Learning & Reading`, `Other`.
 - Live search.
 - `Load More` pagination at 50 per page.
