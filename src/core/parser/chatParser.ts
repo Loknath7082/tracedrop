@@ -100,7 +100,57 @@ export function splitMessages(text: string): ChatMessage[] {
  * `sourceName` is the file name or "Pasted text".
  */
 export function parseChatText(text: string, sourceName: string): ParseResult {
-  return parseMultipleChats([{ name: sourceName, text }]);
+  const result = parseMultipleChats([{ name: sourceName, text }]);
+  // Plain-text fallback: if no timestamped WhatsApp messages were found,
+  // extract bare URLs directly from the raw text (e.g. tracedrop-links.txt).
+  if (result.links.length === 0 && result.stats.privateTextsIgnored === 0) {
+    return parsePlainTextFallback(text, sourceName);
+  }
+  return result;
+}
+
+/**
+ * Fallback parser for plain-text files that contain only URLs (one per line or space-separated)
+ * without WhatsApp timestamp formatting. Extracts bare URLs directly from raw text.
+ */
+function parsePlainTextFallback(text: string, sourceName: string): ParseResult {
+  const raws = extractRawUrls(text);
+  const links = [];
+  const seen = new Set<string>();
+  let duplicatesSkipped = 0;
+  let trackingRemoved = 0;
+
+  for (const raw of raws) {
+    const cleaned = cleanUrl(raw);
+    if (!cleaned) continue;
+    trackingRemoved += cleaned.trackersStripped;
+    const duplicate = seen.has(cleaned.canonicalKey);
+    if (duplicate) {
+      duplicatesSkipped += 1;
+    } else {
+      seen.add(cleaned.canonicalKey);
+    }
+    links.push({
+      url: cleaned.url,
+      canonicalKey: cleaned.canonicalKey,
+      category: categorizeUrl(cleaned.url),
+      note: "",
+      sender: "",
+      timestamp: "",
+      timestampMs: undefined,
+      trackersStripped: cleaned.trackersStripped,
+      removedTrackers: cleaned.removedTrackers,
+      duplicate,
+      sourceFile: sourceName,
+    });
+  }
+
+  const uniqueLinks = links.reduce((n, l) => n + (l.duplicate ? 0 : 1), 0);
+  return {
+    links,
+    stats: { uniqueLinks, duplicatesSkipped, trackingRemoved, privateTextsIgnored: 0 },
+    sourceFiles: [sourceName],
+  };
 }
 
 /**

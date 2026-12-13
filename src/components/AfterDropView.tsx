@@ -580,7 +580,11 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
       <div className="mt-4">
         {filtered.length === 0 ? (
           <div className={`${CARD} px-4 py-10 text-center rounded-xl`}>
-            <p className="text-sm text-secondary">No links match your current filters.</p>
+            <p className="text-sm text-secondary">
+              {result.links.length === 0
+                ? "No links found in this file."
+                : "No links match your current filters."}
+            </p>
             {hasActiveFilters && (
               <button
                 type="button"

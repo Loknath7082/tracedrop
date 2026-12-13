@@ -1,9 +1,31 @@
 /* global self, caches */
-const CACHE_NAME = "tracedrop-v3";
+const CACHE_NAME = "tracedrop-v4";
 const SHARE_CACHE_NAME = "tracedrop-share-v1";
 const PRECACHE_URLS = ["/", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png"];
 const MAX_SHARE_FILES = 5;
 const MAX_SHARE_BYTES = 50 * 1024 * 1024;
+
+// Unsupported media/document extensions to ignore in Web Share Target
+const UNSUPPORTED_SHARE_EXTS = new Set([
+  "jpg", "jpeg", "png", "webp", "gif",
+  "mp4", "mov",
+  "mp3", "opus", "ogg", "wav",
+  "pdf", "vcf",
+  "docx", "xlsx", "csv",
+]);
+
+// Supported chat extensions (prioritized order)
+const SUPPORTED_CHAT_EXTS = ["txt", "zip", "json", "html"];
+
+function getExt(name) {
+  const dot = name.lastIndexOf(".");
+  return dot >= 0 ? name.slice(dot + 1).toLowerCase() : "";
+}
+
+function isUnsupportedMedia(file) {
+  const ext = getExt(file.name);
+  return UNSUPPORTED_SHARE_EXTS.has(ext);
+}
 
 async function handleShareTarget(req) {
   try {
@@ -21,14 +43,30 @@ async function handleShareTarget(req) {
       }
     }
 
-    const limited = [];
-    let totalBytes = 0;
-    for (const file of files.slice(0, MAX_SHARE_FILES)) {
-      const size = typeof file.size === "number" ? file.size : 0;
-      if (totalBytes + size > MAX_SHARE_BYTES) break;
-      totalBytes += size;
-      limited.push(file);
-    }
+    // Filter out unsupported media/document files and files > 50MB
+    const filtered = files.filter((file) => !isUnsupportedMedia(file) && file.size <= MAX_SHARE_BYTES);
+
+    // Prioritize .txt, .zip, .json over .html
+    const prioritized = filtered.sort((a, b) => {
+      const ia = SUPPORTED_CHAT_EXTS.indexOf(getExt(a.name));
+      const ib = SUPPORTED_CHAT_EXTS.indexOf(getExt(b.name));
+      return ia - ib;
+    });
+
+    // If .txt or .zip files are present, skip stray .html attachments (WhatsApp Include Media fix)
+    const hasTxtOrZip = prioritized.some((f) => {
+      const ext = getExt(f.name);
+      return ext === "txt" || ext === "zip";
+    });
+    const selected = hasTxtOrZip
+      ? prioritized.filter((f) => {
+          const ext = getExt(f.name);
+          return ext !== "html";
+        })
+      : prioritized;
+
+    // Apply 5-file cap
+    const limited = selected.slice(0, MAX_SHARE_FILES);
 
     await caches.delete(SHARE_CACHE_NAME);
     const cache = await caches.open(SHARE_CACHE_NAME);

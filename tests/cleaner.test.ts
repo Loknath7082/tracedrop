@@ -203,3 +203,117 @@ describe("urlCleaner — M15: Instagram randomized tracker stripping", () => {
     expect(cleaned?.removedTrackers).toEqual(expect.arrayContaining(["igsh", "utm_source", "avpt"]));
   });
 });
+
+describe("urlCleaner — M15.2: LinkedIn rcm param stripping", () => {
+  it("strips LinkedIn rcm query param and records it", () => {
+    const cleaned = cleanUrl("https://www.linkedin.com/feed/update/urn:li:activity:123?rcm=abc123");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://www.linkedin.com/feed/update/urn:li:activity:123");
+    expect(cleaned?.removedTrackers).toContain("rcm");
+    expect(cleaned?.trackersStripped).toBe(1);
+  });
+
+  it("strips LinkedIn rcm on linkedin.com (no www)", () => {
+    const cleaned = cleanUrl("https://linkedin.com/in/username?rcm=xyz");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://linkedin.com/in/username");
+    expect(cleaned?.removedTrackers).toContain("rcm");
+  });
+
+  it("does NOT strip rcm on non-LinkedIn domains", () => {
+    const cleaned = cleanUrl("https://example.com/page?rcm=abc");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://example.com/page?rcm=abc");
+    expect(cleaned?.removedTrackers).not.toContain("rcm");
+  });
+
+  it("preserves other params on LinkedIn while stripping rcm", () => {
+    const cleaned = cleanUrl("https://www.linkedin.com/feed/update/123?rcm=abc&utm_source=share");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://www.linkedin.com/feed/update/123");
+    expect(cleaned?.removedTrackers).toEqual(expect.arrayContaining(["rcm", "utm_source"]));
+  });
+});
+
+describe("urlCleaner — M15.2: YouTube feature=shared/share param stripping", () => {
+  it("strips YouTube feature=shared on youtube.com", () => {
+    const cleaned = cleanUrl("https://www.youtube.com/watch?v=abc123&feature=shared");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://www.youtube.com/watch?v=abc123");
+    expect(cleaned?.removedTrackers).toContain("feature");
+  });
+
+  it("strips YouTube feature=share on youtube.com", () => {
+    const cleaned = cleanUrl("https://youtube.com/watch?v=abc123&feature=share");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://youtube.com/watch?v=abc123");
+    expect(cleaned?.removedTrackers).toContain("feature");
+  });
+
+  it("strips YouTube feature=shared on youtu.be", () => {
+    const cleaned = cleanUrl("https://youtu.be/abc123?feature=shared");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://youtu.be/abc123");
+    expect(cleaned?.removedTrackers).toContain("feature");
+  });
+
+  it("does NOT strip YouTube feature=other values", () => {
+    const cleaned = cleanUrl("https://www.youtube.com/watch?v=abc123&feature=emb_title");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://www.youtube.com/watch?v=abc123&feature=emb_title");
+    expect(cleaned?.removedTrackers).not.toContain("feature");
+  });
+
+  it("does NOT strip feature param on non-YouTube domains", () => {
+    const cleaned = cleanUrl("https://example.com/page?feature=shared");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://example.com/page?feature=shared");
+    expect(cleaned?.removedTrackers).not.toContain("feature");
+  });
+
+  it("preserves YouTube v= and t= while stripping feature=shared", () => {
+    const cleaned = cleanUrl("https://www.youtube.com/watch?v=abc123&t=42&feature=shared");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://www.youtube.com/watch?v=abc123&t=42");
+    expect(cleaned?.removedTrackers).toContain("feature");
+    expect(cleaned?.trackersStripped).toBe(1);
+  });
+});
+
+describe("urlCleaner — M15.2: trailing WhatsApp formatting characters (*, _, ~)", () => {
+  it("strips trailing * from extracted URL", () => {
+    const cleaned = cleanUrl("https://forms.gle/MwaQj2oCoN1gTUfP6*");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://forms.gle/MwaQj2oCoN1gTUfP6");
+  });
+
+  it("strips trailing _ from extracted URL", () => {
+    const cleaned = cleanUrl("https://example.com/link_");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://example.com/link");
+  });
+
+  it("strips trailing ~ from extracted URL", () => {
+    const cleaned = cleanUrl("https://example.com/path~");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://example.com/path");
+  });
+
+  it("strips multiple trailing formatting characters", () => {
+    const cleaned = cleanUrl("https://example.com/link*_~");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://example.com/link");
+  });
+
+  it("strips trailing formatting after punctuation stripping", () => {
+    const cleaned = cleanUrl("https://example.com/link.*");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://example.com/link");
+  });
+
+  it("does NOT strip formatting characters in the middle of URL", () => {
+    const cleaned = cleanUrl("https://example.com/link_with_underscore");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://example.com/link_with_underscore");
+  });
+});

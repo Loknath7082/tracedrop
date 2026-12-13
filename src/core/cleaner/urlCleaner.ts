@@ -47,11 +47,16 @@ const PRESERVED_PARAMS = new Set(["v", "list"]);
 /** Trailing characters stripped from a raw URL match: url. (url), url! url] ... */
 const TRAILING_PUNCTUATION = new Set([".", ",", "!", "?", ";", ":", "'", '"', ")", "]", "}", ">"]);
 
+/** WhatsApp formatting characters that can stick to the end of extracted URLs. */
+const TRAILING_WHATSAPP_FORMATTING = new Set(["*", "_", "~"]);
+
 function stripTrailingPunctuation(raw: string): string {
   let s = raw;
   for (;;) {
     const last = s.at(-1);
     if (last !== undefined && TRAILING_PUNCTUATION.has(last)) {
+      s = s.slice(0, -1);
+    } else if (last !== undefined && TRAILING_WHATSAPP_FORMATTING.has(last)) {
       s = s.slice(0, -1);
     } else {
       return s;
@@ -219,6 +224,43 @@ function stripAmazonRefSegments(u: URL, removedTrackers: Set<string>): number {
 }
 
 /**
+ * Strip LinkedIn `rcm` query param on linkedin.com / www.linkedin.com.
+ */
+function stripLinkedInParams(u: URL, removedTrackers: Set<string>): number {
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  if (host !== "linkedin.com") return 0;
+
+  let removed = 0;
+  for (const key of [...u.searchParams.keys()]) {
+    if (key.toLowerCase() === "rcm") {
+      u.searchParams.delete(key);
+      removedTrackers.add("rcm");
+      removed += 1;
+    }
+  }
+  if (u.searchParams.toString() === "") u.search = "";
+  return removed;
+}
+
+/**
+ * Strip YouTube `feature` query param when value is `shared` or `share`
+ * on youtube.com / youtu.be.
+ */
+function stripYouTubeFeatureParam(u: URL, removedTrackers: Set<string>): number {
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  if (host !== "youtube.com" && host !== "youtu.be" && !host.endsWith(".youtube.com")) return 0;
+
+  const feature = u.searchParams.get("feature");
+  if (feature === "shared" || feature === "share") {
+    u.searchParams.delete("feature");
+    removedTrackers.add("feature");
+    if (u.searchParams.toString() === "") u.search = "";
+    return 1;
+  }
+  return 0;
+}
+
+/**
  * Clean one raw URL candidate. Returns null when the URL is rejected
  * (non-http(s) protocol, unparseable, or not a URL at all).
  */
@@ -241,7 +283,9 @@ export function cleanUrl(raw: string): CleanedUrl | null {
     stripTrackingParams(u, removedTrackers) +
     (isXHost(host) ? stripXShareParams(u, removedTrackers) : 0) +
     (isAmazonHost(host) ? stripAmazonRefSegments(u, removedTrackers) : 0) +
-    stripInstagramParams(u, removedTrackers);
+    stripInstagramParams(u, removedTrackers) +
+    stripLinkedInParams(u, removedTrackers) +
+    stripYouTubeFeatureParam(u, removedTrackers);
   return {
     url: u.toString(),
     canonicalKey: canonicalKeyFor(u),

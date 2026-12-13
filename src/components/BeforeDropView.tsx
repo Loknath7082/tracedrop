@@ -81,10 +81,10 @@ export default function BeforeDropView({
   return (
     <div>
       <h1 className="text-center text-2xl font-semibold tracking-tight text-ink sm:text-3xl max-w-[32ch] mx-auto">
-        Get all links from your WhatsApp &amp; Telegram chats.
+        Extract clean links from WhatsApp &amp; Telegram chats.
       </h1>
       <p className="mx-auto mt-2 max-w-[32ch] text-center text-sm text-secondary sm:text-base">
-        Removes duplicate links and tracking junk — 100% offline on your device.
+        No login needed. Removes duplicates &amp; trackers — 100% offline on your device.
       </p>
 
       <div className="mt-6 flex justify-center">

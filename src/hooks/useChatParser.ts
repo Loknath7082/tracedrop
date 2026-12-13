@@ -19,6 +19,14 @@ interface PendingRequest {
   sourceName: string | null;
 }
 
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const SUPPORTED_EXTS = new Set([".txt", ".zip", ".json", ".html"]);
+
+function isValidChatFile(file: File): boolean {
+  const ext = file.name.toLowerCase().slice(file.name.lastIndexOf("."));
+  return SUPPORTED_EXTS.has(ext) && file.size <= MAX_FILE_BYTES;
+}
+
 /**
  * Owns the `chatParser.worker.ts` Web Worker lifecycle.
  *
@@ -126,6 +134,11 @@ export function useChatParser(): UseChatParser {
 
   const addFiles = useCallback(
     (files: File[]) => {
+      const invalid = files.some((f) => !isValidChatFile(f));
+      if (invalid) {
+        setError("No valid WhatsApp (.txt, .zip) or Telegram (.json, .html) chat file found. Tip: Choose \"Without media\" when exporting from WhatsApp.");
+        return;
+      }
       const newFiles = [...currentSourcesRef.current, ...files];
       currentSourcesRef.current = newFiles;
       const sourceNames = newFiles.map((f) => f.name);

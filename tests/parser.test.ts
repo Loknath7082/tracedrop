@@ -230,3 +230,99 @@ describe("chatParser — M9: hashtag extraction", () => {
     expect(result.links[0]?.tags).toBeUndefined();
   });
 });
+
+describe("chatParser — M15.2: plain-text .txt fallback", () => {
+  it("extracts bare URLs from plain text file (no WhatsApp timestamps)", () => {
+    const result = parseChatText(
+      "https://youtu.be/dQw4w9WgXcQ\nhttps://example.com/page?utm_source=test\nwww.github.com/user/repo",
+      "tracedrop-links.txt",
+    );
+    expect(result.links).toHaveLength(3);
+    expect(result.links.map((l) => l.url)).toEqual([
+      "https://youtu.be/dQw4w9WgXcQ",
+      "https://example.com/page",
+      "https://www.github.com/user/repo",
+    ]);
+    expect(result.stats.uniqueLinks).toBe(3);
+    expect(result.stats.privateTextsIgnored).toBe(0);
+    expect(result.sourceFiles).toEqual(["tracedrop-links.txt"]);
+    // Links have empty sender/timestamp since it's plain text (type requires string)
+    expect(result.links[0]?.sender).toBe("");
+    expect(result.links[0]?.timestamp).toBe("");
+    expect(result.links[0]?.timestampMs).toBeUndefined();
+  });
+
+  it("deduplicates URLs in plain-text fallback", () => {
+    const result = parseChatText(
+      "https://youtu.be/dQw4w9WgXcQ\nhttps://www.youtube.com/watch?v=dQw4w9WgXcQ&si=x",
+      "links.txt",
+    );
+    expect(result.links).toHaveLength(2);
+    expect(result.stats.uniqueLinks).toBe(1);
+    expect(result.stats.duplicatesSkipped).toBe(1);
+  });
+
+  it("strips trackers in plain-text fallback", () => {
+    const result = parseChatText(
+      "https://example.com/page?utm_source=wa&fbclid=123",
+      "links.txt",
+    );
+    expect(result.links).toHaveLength(1);
+    expect(result.links[0]?.url).toBe("https://example.com/page");
+    expect(result.links[0]?.removedTrackers).toEqual(expect.arrayContaining(["utm_source", "fbclid"]));
+    expect(result.stats.trackingRemoved).toBe(2);
+  });
+
+  it("applies Instagram /reel/ param stripping in plain-text fallback", () => {
+    const result = parseChatText(
+      "https://www.instagram.com/reel/CODE123/?igsh=abc&avpt=xyz",
+      "links.txt",
+    );
+    expect(result.links[0]?.url).toBe("https://www.instagram.com/reel/CODE123/");
+    expect(result.links[0]?.removedTrackers).toEqual(expect.arrayContaining(["igsh", "avpt"]));
+  });
+
+  it("applies LinkedIn rcm stripping in plain-text fallback", () => {
+    const result = parseChatText(
+      "https://www.linkedin.com/feed/update/123?rcm=abc",
+      "links.txt",
+    );
+    expect(result.links[0]?.url).toBe("https://www.linkedin.com/feed/update/123");
+    expect(result.links[0]?.removedTrackers).toContain("rcm");
+  });
+
+  it("applies YouTube feature=shared stripping in plain-text fallback", () => {
+    const result = parseChatText(
+      "https://www.youtube.com/watch?v=abc123&feature=shared",
+      "links.txt",
+    );
+    expect(result.links[0]?.url).toBe("https://www.youtube.com/watch?v=abc123");
+    expect(result.links[0]?.removedTrackers).toContain("feature");
+  });
+
+  it("strips trailing WhatsApp formatting in plain-text fallback", () => {
+    const result = parseChatText(
+      "https://forms.gle/MwaQj2oCoN1gTUfP6*\nhttps://example.com/link_\nhttps://example.com/path~",
+      "links.txt",
+    );
+    expect(result.links[0]?.url).toBe("https://forms.gle/MwaQj2oCoN1gTUfP6");
+    expect(result.links[1]?.url).toBe("https://example.com/link");
+    expect(result.links[2]?.url).toBe("https://example.com/path");
+  });
+
+  it("does NOT trigger fallback when WhatsApp messages are detected", () => {
+    const result = parseChatText(
+      "01/12/2026, 10:00 - Maya: https://example.com/x",
+      "chat.txt",
+    );
+    expect(result.links).toHaveLength(1);
+    expect(result.links[0]?.sender).toBe("Maya");
+    expect(result.links[0]?.timestamp).toBe("01/12/2026, 10:00");
+  });
+
+  it("handles empty plain text gracefully", () => {
+    const result = parseChatText("", "empty.txt");
+    expect(result.links).toHaveLength(0);
+    expect(result.stats.uniqueLinks).toBe(0);
+  });
+});
