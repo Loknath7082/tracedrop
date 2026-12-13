@@ -1,13 +1,14 @@
-import { Copy, ExternalLink, Check } from "lucide-react";
+import { Copy, ExternalLink, Check, X } from "lucide-react";
 import { useState } from "react";
 import type { ExtractedLink } from "../types/chat";
 import { getDomain } from "../core/cleaner/urlCleaner";
 import PlatformIcon from "./PlatformIcon";
-import { CARD, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./classes";
+import { CARD, PRIMARY_BUTTON, SECONDARY_BUTTON, ICON_BUTTON } from "./classes";
 
 interface LinkListProps {
   links: ExtractedLink[];
   onCopyLink: (link: ExtractedLink) => void;
+  onHideLink: (link: ExtractedLink) => void;
   /** When >1 source files merged, show sourceFile in metadata. */
   showSourceFile: boolean;
 }
@@ -16,10 +17,10 @@ interface LinkListProps {
  * 2-second scannable link rows:
  * - Top line: bold domain + quiet inline metadata (tracker count in Burnt Amber)
  * - Second line: clean URL (truncate/overflow-wrap) + note if present
- * - Right actions: Copy (switches to "Copied!" for 1.5s) and Open buttons
+ * - Right actions: Copy (switches to "Copied!" for 1.5s), Open, and a quiet Hide ×
  * - Desktop: labeled buttons; Mobile (< 640px): compact icon buttons (text hidden via hidden sm:inline)
  */
-export default function LinkList({ links, onCopyLink, showSourceFile }: LinkListProps) {
+export default function LinkList({ links, onCopyLink, onHideLink, showSourceFile }: LinkListProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const handleCopy = (link: ExtractedLink) => {
@@ -98,6 +99,15 @@ export default function LinkList({ links, onCopyLink, showSourceFile }: LinkList
                   <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Open</span>
                 </a>
+                <button
+                  type="button"
+                  onClick={() => onHideLink(link)}
+                  aria-label="Hide link from export"
+                  title="Hide from export"
+                  className={`${ICON_BUTTON} h-8 w-8 shrink-0`}
+                >
+                  <X aria-hidden="true" className="h-3.5 w-3.5" />
+                </button>
               </div>
             </div>
 

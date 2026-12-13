@@ -81,6 +81,8 @@
 
 - Source meta + export actions (CSV / Bookmarks `.html` / Markdown `.md` (M4.9) / Copy `{N} Links`). When >1 chat merged: title shows merged count + muted filenames list; single file shows filename.
 - **Auto-hiding Sender Filter** (M4.9): clean tactile `<select>` dropdown (`All Senders` + sorted sender options, `INPUT_BASE` styling) rendered only when ≥ 2 unique senders; hidden entirely for 1-sender self-chats. Filters visible links, `Copy {N} Links`, and all exports.
+- **Auto-Hiding Date-Range Filter** (M8): compact `INPUT_BASE` `<select>` (`All Time`, `Last 7 Days`, `Last 30 Days`, `Last 6 Months`, `This Year`) rendered only when ≥ 1 link has a valid `timestampMs`; non-`All Time` ranges hide undated links. Wraps cleanly without horizontal overflow at `360px`.
+- **Quick Hide + Undo** (M8): each row gets a quiet `w-8 h-8` ghost/secondary `X` icon button (`aria-label="Hide link from export"`, `title="Hide from export"`) next to `Open`; hidden links leave the visible list, category counts, `Copy {N} Links`, and all exports. The matte toast shows a text **Undo** action, and a quiet `{N} hidden · Restore all` text control sits above the list. Hidden state resets when a new result loads.
 - **`Add Chat` button hidden on Sample Chat** (M4.9): when viewing the built-in sample, the Add Chat button is not rendered so users cannot merge real data into demo data. Label uses `<Plus />` icon + `Add Chat` (no literal `+`).
 - **Subtitle** (M4.8): `Cleaned on your device · Nothing uploaded`
 - **Add Another Chat** button (tactile secondary style: matte border, hover fill, zero color) to merge additional `.txt`/`.zip`/`.json`/`.html` files (M5). Label: `Add Chat` (Plus icon).
@@ -91,7 +93,7 @@
   - **Row Top Line**: Bold readable domain (e.g. `instagram.com`, `dev.to`) + quiet muted inline metadata (`Instagram · Maya · 01/12/2026`), and if `trackingRemoved > 0`, show `1 tracker cleaned` in subtle Burnt Amber text (NO boxy row pills).
   - **Offline 16px platform glyphs** (M4.10): `PlatformIcon` renders a 16x16 (`w-4 h-4 shrink-0`, `aria-hidden`) inline SVG / lucide glyph left of the bold domain (`inline-flex items-center gap-2`) — 100% offline, zero external favicon URLs, no background box; category pills stay color-free.
   - **Row Second Line**: Clean URL using `truncate` on single-line or clean URL wrapping (`overflow-wrap: anywhere` ONLY as fallback, never breaking short words awkwardly like `secon-d-post`), plus the message note cleanly below if present.
-  - **Right Actions**: Clear labeled `Copy` (switches to `Copied!` for 1.5s per row) and `Open` buttons on desktop (`sm:inline`), compact icon buttons on `< 640px` mobile. Keep `target="_blank" rel="noopener noreferrer nofollow"`.
+  - **Right Actions**: Clear labeled `Copy` (switches to `Copied!` for 1.5s per row) and `Open` buttons on desktop (`sm:inline`), compact icon buttons on `< 640px` mobile, plus the quiet `×` Quick Hide icon button. Keep `target="_blank" rel="noopener noreferrer nofollow"`.
 - `Load More` (50 per page).
 
 ## Navigation & Affordance (M4.7 + M4.8)

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Download, FileDown, Link2, Plus, Search, X, ArrowUpDown, FileText } from "lucide-react";
 import type { ExtractedLink, LinkCategory, ParseResult } from "../types/chat";
+import { matchesDateRange, type DateRangeOption } from "../core/dateFilter";
 import { exportBookmarks } from "../core/exporters/exportBookmarks";
 import { exportCsv } from "../core/exporters/exportCsv";
 import { exportMarkdown } from "../core/exporters/exportMarkdown";
@@ -10,16 +11,28 @@ import { downloadTextFile } from "../core/download";
 import CategoryPills from "./CategoryPills";
 import LinkList from "./LinkList";
 import StatCards from "./StatCards";
+import type { ToastAction } from "./Toast";
 import { CARD, PRIMARY_BUTTON, SECONDARY_BUTTON, INPUT_BASE, SEGMENTED_TAB_ACTIVE, SEGMENTED_TAB_INACTIVE } from "./classes";
 
 const PAGE_SIZE = 50;
+
+/** Immutable empty set used when a new result has not had any links hidden yet. */
+const EMPTY_HIDDEN: ReadonlySet<string> = new Set<string>();
+
+const DATE_RANGE_OPTIONS: ReadonlyArray<{ value: DateRangeOption; label: string }> = [
+  { value: "all", label: "All Time" },
+  { value: "7d", label: "Last 7 Days" },
+  { value: "30d", label: "Last 30 Days" },
+  { value: "6m", label: "Last 6 Months" },
+  { value: "year", label: "This Year" },
+];
 
 type SortOrder = "newest" | "oldest";
 
 interface AfterDropViewProps {
   result: ParseResult;
   onAddFiles: (files: File[]) => void;
-  onToast: (message: string) => void;
+  onToast: (message: string, action?: ToastAction) => void;
 }
 
 export default function AfterDropView({ result, onAddFiles, onToast }: AfterDropViewProps) {
@@ -27,11 +40,19 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
   const [includeDuplicates, setIncludeDuplicates] = useState(false);
   const [category, setCategory] = useState<LinkCategory | "All">("All");
   const [sender, setSender] = useState<string>("All");
+  const [dateRange, setDateRange] = useState<DateRangeOption>("all");
   const [fileInputRef, setFileInputRef] = useState<HTMLInputElement | null>(null);
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
+  // Hiding is scoped to the result object it was recorded against, so a newly
+  // loaded/merged result starts with an empty hidden set without an effect.
+  const [hiddenState, setHiddenState] = useState<{ result: ParseResult; ids: ReadonlySet<string> }>(() => ({
+    result,
+    ids: EMPTY_HIDDEN,
+  }));
+  const hiddenIds = hiddenState.result === result ? hiddenState.ids : EMPTY_HIDDEN;
   // Pagination is keyed to the active filter set, so changing filters resets
   // to the first page without an effect-driven setState.
-  const filterKey = `${query}\u0000${category}\u0000${includeDuplicates}\u0000${sortOrder}\u0000${sender}`;
+  const filterKey = `${query}\u0000${category}\u0000${includeDuplicates}\u0000${sortOrder}\u0000${sender}\u0000${dateRange}\u0000${[...hiddenIds].sort().join("\u0001")}`;
   const [paging, setPaging] = useState({ key: filterKey, count: PAGE_SIZE });
   const visibleCount = paging.key === filterKey ? paging.count : PAGE_SIZE;
 
@@ -39,10 +60,20 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
   // accidentally merge their real chat into demo data.
   const isSample = result.sourceFiles.length === 1 && result.sourceFiles[0] === SAMPLE_CHAT_NAME;
 
-  const baseLinks = useMemo(
-    () => (includeDuplicates ? result.links : result.links.filter((l) => !l.duplicate)),
-    [result.links, includeDuplicates],
+  const hasTimestampedLinks = useMemo(
+    () =>
+      result.links.some(
+        (link) => typeof link.timestampMs === "number" && Number.isFinite(link.timestampMs),
+      ),
+    [result.links],
   );
+
+  const baseLinks = useMemo(() => {
+    const list = includeDuplicates ? result.links : result.links.filter((l) => !l.duplicate);
+    return list.filter(
+      (link) => !hiddenIds.has(link.canonicalKey) && matchesDateRange(link.timestampMs, dateRange),
+    );
+  }, [result.links, includeDuplicates, hiddenIds, dateRange]);
 
   // Sorted unique senders from all links (for the auto-hiding sender filter).
   const senders = useMemo(() => {
@@ -86,8 +117,37 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
 
   const visible = filtered.slice(0, visibleCount);
   const remaining = filtered.length - visible.length;
-  const hasActiveFilters = query.trim() !== "" || category !== "All" || (showSenderFilter && sender !== "All");
+  const hasActiveFilters =
+    query.trim() !== "" ||
+    category !== "All" ||
+    (showSenderFilter && sender !== "All") ||
+    dateRange !== "all";
   const showSourceFile = result.sourceFiles.length > 1;
+
+  const hideLink = (link: ExtractedLink) => {
+    const id = link.canonicalKey;
+    setHiddenState((prev) => {
+      const current = prev.result === result ? prev.ids : EMPTY_HIDDEN;
+      const next = new Set(current);
+      next.add(id);
+      return { result, ids: next };
+    });
+    onToast("Link hidden", {
+      label: "Undo",
+      onAction: () => {
+        setHiddenState((prev) => {
+          if (prev.result !== result) return prev;
+          const next = new Set(prev.ids);
+          next.delete(id);
+          return { result: prev.result, ids: next };
+        });
+      },
+    });
+  };
+
+  const restoreAllHidden = () => {
+    setHiddenState({ result, ids: EMPTY_HIDDEN });
+  };
 
   const handleExportCsv = () => {
     downloadTextFile("tracedrop-links.csv", exportCsv(filtered), "text/csv;charset=utf-8");
@@ -122,6 +182,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     setQuery("");
     setCategory("All");
     setSender("All");
+    setDateRange("all");
   };
 
   const openAddFilesPicker = () => {
@@ -251,6 +312,18 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
             </button>
           )}
         </div>
+        {hasTimestampedLinks && (
+          <select
+            value={dateRange}
+            onChange={(event) => setDateRange(event.target.value as DateRangeOption)}
+            aria-label="Filter by date range"
+            className={`${INPUT_BASE} py-2 px-3 text-sm text-ink`}
+          >
+            {DATE_RANGE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        )}
         {showSenderFilter && (
           <select
             value={sender}
@@ -317,6 +390,20 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
         <CategoryPills counts={counts} total={baseLinks.length} active={category} onSelect={setCategory} />
       </div>
 
+      {hiddenIds.size > 0 && (
+        <div className="mt-3 flex items-center gap-1.5 text-xs text-muted">
+          <span>{hiddenIds.size} hidden</span>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={restoreAllHidden}
+            className="font-medium text-secondary underline-offset-2 hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-accent rounded"
+          >
+            Restore all
+          </button>
+        </div>
+      )}
+
       <div className="mt-4">
         {filtered.length === 0 ? (
           <div className={`${CARD} px-4 py-10 text-center rounded-xl`}>
@@ -333,7 +420,12 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
           </div>
         ) : (
           <>
-            <LinkList links={visible} onCopyLink={handleCopyLink} showSourceFile={showSourceFile} />
+            <LinkList
+              links={visible}
+              onCopyLink={handleCopyLink}
+              onHideLink={hideLink}
+              showSourceFile={showSourceFile}
+            />
             {remaining > 0 && (
               <div className="mt-4 flex justify-center">
                 <button

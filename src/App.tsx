@@ -2,17 +2,22 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import AfterDropView from "./components/AfterDropView";
 import BeforeDropView from "./components/BeforeDropView";
 import Header from "./components/Header";
-import Toast from "./components/Toast";
+import Toast, { type ToastAction } from "./components/Toast";
 import { SAMPLE_CHAT_NAME, SAMPLE_CHAT_TEXT } from "./core/sampleChat";
 import { useChatParser } from "./hooks/useChatParser";
 import { useTheme } from "./hooks/useTheme";
 
 const TOAST_MS = 2400;
 
+interface ToastState {
+  message: string;
+  action?: ToastAction;
+}
+
 export default function App() {
   const { theme, toggleTheme } = useTheme();
   const { parseText, addFiles, reset, isParsing, result, error } = useChatParser();
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   useEffect(
@@ -22,11 +27,21 @@ export default function App() {
     [],
   );
 
-  const showToast = useCallback((message: string) => {
-    setToast(message);
+  const showToast = useCallback((message: string, action?: ToastAction) => {
+    setToast(action ? { message, action } : { message });
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(null), TOAST_MS);
   }, []);
+
+  const handleToastAction = useCallback(() => {
+    if (!toast?.action) return;
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    toast.action.onAction();
+    setToast(null);
+  }, [toast]);
 
   const handleTrySample = useCallback(
     () => parseText(SAMPLE_CHAT_TEXT, SAMPLE_CHAT_NAME),
@@ -64,7 +79,11 @@ export default function App() {
       <footer className="border-t border-hairline px-4 py-6 text-center text-xs text-muted">
         TraceDrop · 100% client-side · No cookies, no tracking, no server uploads.
       </footer>
-      <Toast message={toast} />
+      <Toast
+        message={toast?.message ?? null}
+        actionLabel={toast?.action?.label}
+        onAction={toast?.action ? handleToastAction : undefined}
+      />
     </div>
   );
 }
