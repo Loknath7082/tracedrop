@@ -32,6 +32,51 @@ describe("chatParser — Android & iPhone formats with invisible Unicode", () =>
   });
 });
 
+describe("chatParser — international dates + timestampMs", () => {
+  it("parses DD.MM.YY with dotted 'p.m.' meridiem and yields epoch ms", () => {
+    const result = parseChatText(
+      "01.12.26, 10:15 p.m. - Maya: https://example.com/x",
+      "test",
+    );
+    expect(result.links).toHaveLength(1);
+    expect(result.links[0]?.timestamp).toBe("01.12.26, 10:15 p.m.");
+    expect(result.links[0]?.timestampMs).toBe(new Date(2026, 11, 1, 22, 15, 0).getTime());
+  });
+
+  it("parses YYYY-MM-DD dates and yields epoch ms", () => {
+    const result = parseChatText(
+      "2026-12-01, 09:05 - Leo: https://example.com/y",
+      "test",
+    );
+    expect(result.links).toHaveLength(1);
+    expect(result.links[0]?.timestamp).toBe("2026-12-01, 09:05");
+    expect(result.links[0]?.timestampMs).toBe(new Date(2026, 11, 1, 9, 5, 0).getTime());
+  });
+
+  it("parses DD.MM.YYYY with 'a.m.' and keeps the 12 AM boundary", () => {
+    const result = parseChatText(
+      "01.12.2026, 12:05 a.m. - Maya: https://example.com/z",
+      "test",
+    );
+    expect(result.links[0]?.timestampMs).toBe(new Date(2026, 11, 1, 0, 5, 0).getTime());
+  });
+
+  it("parses iPhone dotted dates with seconds and sets timestampMs", () => {
+    const result = parseChatText(
+      "[01.12.2026, 10:15:22] Maya: https://example.com/iphone",
+      "test",
+    );
+    expect(result.links[0]?.timestamp).toBe("01.12.2026, 10:15:22");
+    expect(result.links[0]?.timestampMs).toBe(new Date(2026, 11, 1, 10, 15, 22).getTime());
+  });
+
+  it("leaves timestampMs undefined for an invalid calendar date", () => {
+    const result = parseChatText("31.02.2026, 10:00 - Maya: https://example.com/x", "test");
+    expect(result.links).toHaveLength(1);
+    expect(result.links[0]?.timestampMs).toBeUndefined();
+  });
+});
+
 describe("chatParser — multi-line messages", () => {
   it("attaches a URL on a continuation line to the active message", () => {
     const result = parseChatText(

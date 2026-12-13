@@ -80,3 +80,50 @@ describe("urlCleaner — canonical dedupe keys", () => {
     expect(a?.canonicalKey).toBe(b?.canonicalKey);
   });
 });
+
+describe("urlCleaner — X / Twitter canonical dedupe", () => {
+  it("normalizes twitter.com, mobile.twitter.com and x.com to one key and strips s/t", () => {
+    const a = cleanUrl("https://twitter.com/user/status/123?s=20&t=abc");
+    const b = cleanUrl("https://x.com/user/status/123");
+    const c = cleanUrl("https://mobile.twitter.com/user/status/123/");
+
+    expect(a).not.toBeNull();
+    expect(a?.url).toBe("https://twitter.com/user/status/123");
+    expect(a?.trackersStripped).toBe(2);
+    expect(a?.canonicalKey).toBe("x:/user/status/123");
+    expect(b?.canonicalKey).toBe(a?.canonicalKey);
+    expect(c?.canonicalKey).toBe(a?.canonicalKey);
+  });
+
+  it("preserves YouTube's functional t= timestamp while stripping X share t=", () => {
+    const youtube = cleanUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42");
+    expect(youtube?.url).toContain("t=42");
+    expect(youtube?.url).toContain("v=dQw4w9WgXcQ");
+    expect(youtube?.trackersStripped).toBe(0);
+
+    const x = cleanUrl("https://x.com/user/status/123?t=42");
+    expect(x?.url).toBe("https://x.com/user/status/123");
+    expect(x?.trackersStripped).toBe(1);
+  });
+});
+
+describe("urlCleaner — Amazon canonical dedupe", () => {
+  it("dedupes different SEO slugs and /ref= path segments by ASIN", () => {
+    const slug = cleanUrl(
+      "https://www.amazon.com/Some-Product-Name/dp/B09XS7JWHH/ref=sr_1_3?keywords=usb",
+    );
+    const compact = cleanUrl("https://amazon.com/gp/product/B09XS7JWHH?ref=abc");
+
+    expect(slug?.url).toBe("https://www.amazon.com/Some-Product-Name/dp/B09XS7JWHH?keywords=usb");
+    expect(slug?.url).not.toContain("ref=");
+    expect(slug?.canonicalKey).toBe("amz:amazon.com:B09XS7JWHH");
+    expect(compact?.canonicalKey).toBe(slug?.canonicalKey);
+    expect(compact?.url).not.toContain("ref=");
+  });
+
+  it("keeps different ASINs on the same store distinct", () => {
+    const a = cleanUrl("https://www.amazon.com/dp/B09XS7JWHH");
+    const b = cleanUrl("https://www.amazon.com/dp/B0ABCDEFGH");
+    expect(a?.canonicalKey).not.toBe(b?.canonicalKey);
+  });
+});

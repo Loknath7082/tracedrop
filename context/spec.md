@@ -21,9 +21,9 @@ Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` /
 
 - Drag-and-drop / file picker accepting `.txt`, `.zip`, `.json`, and `.html` (multiple files, up to 5 total chat sources; WhatsApp and Telegram files merge seamlessly).
 - **Add Another Chat** button in After Drop to merge additional `.txt`/`.zip`/`.json`/`.html` files.
-- **Paste Chat Text** tab.
+- **Paste Chat Text** tab with a 10 MB guard (oversized pastes prompt a `.txt` upload instead of lagging the main thread).
 - **Try Sample Chat** button.
-- Collapsible export guide: Android & iPhone WhatsApp ("Without Media") + Telegram Desktop (JSON or HTML).
+- Collapsible export guide: Android & iPhone WhatsApp ("Without Media") + Telegram Desktop (JSON or HTML), including a Mac note to use desktop.telegram.org.
 
 ### Parser (Web Worker)
 
@@ -33,6 +33,8 @@ Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` /
 - **Auto-detect router**: each source file routed by extension (`.txt` → WhatsApp, `.json`/`.html` → Telegram); cross-app merging with shared canonical dedupe.
 - **Combined Zip Bomb guard**: total uncompressed size ≤ 50 MB and max 5 chat files (`.txt`/`.json`/`.html`) across all merged files/zips; raw `.json`/`.html` size checked before reading into memory.
 - Handles invisible Unicode (`\u200E`, `\u202F`).
+- International timestamps: WhatsApp `DD.MM.YY`, `DD.MM.YYYY`, `YYYY-MM-DD`, and dotted `a.m.` / `p.m.` meridiem in addition to Android/iPhone `/` formats; Telegram JSON ISO dates and HTML `DD.MM.YYYY HH:MM:SS` titles.
+- Each link stores optional `timestampMs` (epoch ms) when the date is parseable; missing/invalid dates stay `undefined`.
 - Handles multi-line messages.
 - Strips trailing punctuation from URLs.
 - Detects `www.` bare links.
@@ -44,7 +46,9 @@ Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` /
 - Tracking-param denylist: `si`, `fbclid`, `utm_*`, `igsh`, `ref`, `gclid` — explicitly **preserving functional params** `v=` and `list=`.
 - Canonical deduplication by:
   - YouTube Video ID (`youtu.be`, `watch?v=`, `/shorts/`),
-  - Instagram shortcode (`/p/`, `/reel/`, `/tv/`).
+  - Instagram shortcode (`/p/`, `/reel/`, `/tv/`),
+  - X / Twitter status path (`twitter.com`, `mobile.twitter.com`, `x.com` → `x:<path>`, stripping share params `s` / `t` on those hosts only),
+  - Amazon ASIN (`/dp/<ASIN>` or `/gp/product/<ASIN>` → `amz:<host>:<ASIN>`, stripping `/ref=...` path segments).
 - **Cross-file canonical deduplication** merges links from all loaded chats; `sourceFile` attribution stored per link.
 - Optional **Include Duplicates** toggle.
 - Short message note / context snippet stored per link.
@@ -80,6 +84,8 @@ Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` /
 - Bookmarks `.html` escaping of `<script>"&'` in notes/URLs.
 - Zip Bomb guard rejecting > 50 MB uncompressed or > 5 chat files.
 - **Cross-file merge & dedupe**: same YouTube ID / IG shortcode / normalized URL across `chat1.txt` and `chat2.txt` → 1 unique + 1 duplicate skipped, accurate combined stats.
+- **X / Amazon dedupe (M7)**: `twitter.com/...?s=20&t=abc` + `x.com/...` → 1; two Amazon product links with different SEO slugs + `/ref=...` → 1; YouTube `t=` timestamps preserved.
+- **International dates + timestamps (M7)**: WhatsApp `DD.MM.YY`, `YYYY-MM-DD`, and `p.m.` formats plus Telegram JSON/HTML dates produce a valid `timestampMs`.
 - **Cross-app merge (M5)**: WhatsApp `chat.txt` + Telegram `result.json` / `messages.html` sharing the same YouTube ID / IG shortcode → deduped to 1 unique + 1 duplicate, accurate `sourceFile` & CSV `Source` column.
 - **Telegram JSON**: string `text`, array `text` (`text_link` with `href`, `link`), `text_entities`, tracker stripping, private messages ignored, malformed JSON → clean error, prototype-pollution-safe.
 - **Telegram HTML**: `<a href>` extraction, `&amp;` decoding preserving `v=`/`list=` while stripping `si=`, sender (`from_name`) & date extraction, `javascript:`/`data:` hrefs rejected, 500 KB malformed HTML < 500 ms.

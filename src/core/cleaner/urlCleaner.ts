@@ -1,7 +1,8 @@
 /**
  * URL cleaner: trailing-punctuation strip, www. normalization, strict
  * http/https protocol allowlist, tracking-param stripping (preserving v= / list=),
- * and canonical dedupe keys (YouTube video ID, Instagram shortcode, normalized URL).
+ * and canonical dedupe keys (YouTube video ID, Instagram shortcode,
+ * X/Twitter status path, Amazon ASIN, normalized URL).
  *
  * All operations are linear-time string/URL operations — no catastrophic regex.
  */
@@ -84,6 +85,42 @@ function instagramCanonicalKey(u: URL): string | null {
   return null;
 }
 
+/** True for `x.com` / `twitter.com` and their subdomains (`mobile.`, `www.`). */
+function isXHost(host: string): boolean {
+  return (
+    host === "x.com" ||
+    host.endsWith(".x.com") ||
+    host === "twitter.com" ||
+    host.endsWith(".twitter.com")
+  );
+}
+
+/** True for `amazon.com`, `amazon.co.uk`, `smile.amazon.com`, ... */
+function isAmazonHost(host: string): boolean {
+  return /(^|\.)amazon\./i.test(host);
+}
+
+/**
+ * X / Twitter canonical key: all hosts share one path-only key, so share
+ * params (`s`, `t`) and other query noise cannot split the same status.
+ */
+function xCanonicalKey(u: URL): string | null {
+  if (!isXHost(u.hostname.toLowerCase())) return null;
+  const path = u.pathname.length > 1 ? u.pathname.replace(/\/+$/, "") : u.pathname;
+  return `x:${path}`;
+}
+
+/**
+ * Amazon canonical key: `/dp/<ASIN>` and `/gp/product/<ASIN>` on the same
+ * regional store collapse to one key regardless of the SEO slug.
+ */
+function amazonCanonicalKey(u: URL): string | null {
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  if (!isAmazonHost(host)) return null;
+  const match = /\/(?:dp|gp\/product)\/([A-Za-z0-9]{10})(?:\/|$)/.exec(u.pathname);
+  return match?.[1] ? `amz:${host}:${match[1].toUpperCase()}` : null;
+}
+
 function defaultCanonicalKey(u: URL): string {
   const host = u.hostname.toLowerCase().replace(/^www\./, "");
   const port = u.port ? `:${u.port}` : "";
@@ -93,7 +130,13 @@ function defaultCanonicalKey(u: URL): string {
 }
 
 function canonicalKeyFor(u: URL): string {
-  return youtubeCanonicalKey(u) ?? instagramCanonicalKey(u) ?? defaultCanonicalKey(u);
+  return (
+    youtubeCanonicalKey(u) ??
+    instagramCanonicalKey(u) ??
+    xCanonicalKey(u) ??
+    amazonCanonicalKey(u) ??
+    defaultCanonicalKey(u)
+  );
 }
 
 function stripTrackingParams(u: URL): number {
@@ -109,6 +152,45 @@ function stripTrackingParams(u: URL): number {
     }
   }
   if (u.searchParams.toString() === "") u.search = "";
+  return removed;
+}
+
+/**
+ * Strip X / Twitter share params `s` and `t`.
+ * Scoped to X hosts so YouTube's functional `t=` timestamp is never touched.
+ */
+function stripXShareParams(u: URL): number {
+  let removed = 0;
+  for (const key of [...u.searchParams.keys()]) {
+    const lower = key.toLowerCase();
+    if (lower === "s" || lower === "t") {
+      u.searchParams.delete(key);
+      removed += 1;
+    }
+  }
+  if (u.searchParams.toString() === "") u.search = "";
+  return removed;
+}
+
+/**
+ * Strip Amazon `/ref=...` path segments (e.g. `/dp/ASIN/ref=sr_1_3`).
+ * Query `ref=` is already handled by the global tracking denylist.
+ */
+function stripAmazonRefSegments(u: URL): number {
+  const segments = u.pathname.split("/");
+  const kept: string[] = [];
+  let removed = 0;
+  for (const segment of segments) {
+    if (/^ref(?:=|%3D)/i.test(segment)) {
+      removed += 1;
+    } else {
+      kept.push(segment);
+    }
+  }
+  if (removed > 0) {
+    const path = kept.join("/");
+    u.pathname = path === "" ? "/" : path;
+  }
   return removed;
 }
 
@@ -129,7 +211,11 @@ export function cleanUrl(raw: string): CleanedUrl | null {
   }
   if (u.protocol !== "http:" && u.protocol !== "https:") return null;
 
-  const trackersStripped = stripTrackingParams(u);
+  const host = u.hostname.toLowerCase();
+  const trackersStripped =
+    stripTrackingParams(u) +
+    (isXHost(host) ? stripXShareParams(u) : 0) +
+    (isAmazonHost(host) ? stripAmazonRefSegments(u) : 0);
   return {
     url: u.toString(),
     canonicalKey: canonicalKeyFor(u),

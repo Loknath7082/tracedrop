@@ -1,7 +1,7 @@
 import type { ExtractedLink, ParseResult } from "../../types/chat";
 import { cleanUrl } from "../cleaner/urlCleaner";
 import { categorizeUrl } from "../categorizer/categorizeUrl";
-import { buildNoteSnippet, extractBareUrlCandidates, stripBidiControls } from "./textUtils";
+import { buildNoteSnippet, extractBareUrlCandidates, parseTimestampMs, stripBidiControls } from "./textUtils";
 
 /**
  * Telegram Desktop export parser.
@@ -41,6 +41,14 @@ interface TelegramJsonRoot {
 
 /** Maximum size for raw .json/.html files before reading (50 MB). */
 export const MAX_CHAT_FILE_BYTES = 50 * 1024 * 1024;
+
+/** Convert Telegram `date_unixtime` (seconds, occasionally milliseconds) to epoch ms. */
+function parseUnixTimestampMs(value: string | undefined): number | undefined {
+  if (value === undefined || value === "") return undefined;
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount <= 0) return undefined;
+  return amount > 1e12 ? amount : amount * 1000;
+}
 
 /**
  * Safe JSON parse with prototype pollution protection.
@@ -144,6 +152,7 @@ export function parseTelegramJson(jsonText: string, sourceName: string): ParseRe
 
     const from = typeof msg.from === "string" ? stripBidiControls(msg.from) : "Unknown";
     const date = typeof msg.date === "string" ? msg.date : (msg.date_unixtime ?? "");
+    const timestampMs = parseTimestampMs(date) ?? parseUnixTimestampMs(msg.date_unixtime);
 
     // Extract from main text field plus the alternative text_entities format.
     const fromText = extractFromTelegramText(msg.text);
@@ -179,6 +188,7 @@ export function parseTelegramJson(jsonText: string, sourceName: string): ParseRe
         note,
         sender: from,
         timestamp: date,
+        timestampMs,
         trackersStripped: cleaned.trackersStripped,
         duplicate,
         sourceFile: safeSourceName,
@@ -414,6 +424,7 @@ export function parseTelegramHtml(htmlText: string, sourceName: string): ParseRe
         note,
         sender: msg.from,
         timestamp: msg.date,
+        timestampMs: parseTimestampMs(msg.date),
         trackersStripped: cleaned.trackersStripped,
         duplicate,
         sourceFile: safeSourceName,

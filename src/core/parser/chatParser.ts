@@ -1,7 +1,7 @@
 import type { ExtractedLink, ParseResult } from "../../types/chat";
 import { cleanUrl } from "../cleaner/urlCleaner";
 import { categorizeUrl } from "../categorizer/categorizeUrl";
-import { buildNoteSnippet, createLinkPattern, stripBidiControls } from "./textUtils";
+import { buildNoteSnippet, createLinkPattern, parseTimestampMs, stripBidiControls } from "./textUtils";
 
 /**
  * WhatsApp chat parser.
@@ -48,13 +48,18 @@ export function normalizeInvisibleUnicode(text: string): string {
   );
 }
 
+// Dates: `DD/MM/YY`, `DD.MM.YYYY`, `DD-MM-YYYY`, and `YYYY-MM-DD`.
+const CHAT_DATE = String.raw`(?:\d{4}-\d{2}-\d{2}|\d{1,2}[./-]\d{1,2}[./-]\d{2,4})`;
+// Times: `14:32`, `2:32 PM`, `10:15 p.m.`, `09:05:22`.
+const CHAT_TIME = String.raw`\d{1,2}:\d{2}(?::\d{2})?(?:\s?[APap]\.?[Mm]\.?)?`;
+
 // Android:  "12/05/2024, 14:32 - Alice: message"   (also 12h: "2:32 PM")
-const ANDROID_MSG = /^(\d{1,2}\/\d{1,2}\/\d{2,4}), (\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AP]M)?) - (.*?): (.*)$/;
+const ANDROID_MSG = new RegExp(String.raw`^(${CHAT_DATE}), (${CHAT_TIME}) - (.*?): (.*)$`);
 // Android system line: "12/05/2024, 09:00 - Messages and calls are end-to-end encrypted..."
-const ANDROID_SYS = /^(\d{1,2}\/\d{1,2}\/\d{2,4}), (\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AP]M)?) - (.*)$/;
+const ANDROID_SYS = new RegExp(String.raw`^(${CHAT_DATE}), (${CHAT_TIME}) - (.*)$`);
 // iPhone:   "[12/05/2024, 14:32:05] Alice: message"   (the \u200E inside [] is normalized away)
-const IPHONE_MSG = /^\[(\d{1,2}\/\d{1,2}\/\d{2,4}), (\d{1,2}:\d{2}:\d{2}(?:\s?[AP]M)?)\] (.*?): (.*)$/;
-const IPHONE_SYS = /^\[(\d{1,2}\/\d{1,2}\/\d{2,4}), (\d{1,2}:\d{2}:\d{2}(?:\s?[AP]M)?)\] (.*)$/;
+const IPHONE_MSG = new RegExp(String.raw`^\[(${CHAT_DATE}), (${CHAT_TIME})\] (.*?): (.*)$`);
+const IPHONE_SYS = new RegExp(String.raw`^\[(${CHAT_DATE}), (${CHAT_TIME})\] (.*)$`);
 
 function parseMessageLine(line: string): ChatMessage | null {
   let m = ANDROID_MSG.exec(line);
@@ -123,6 +128,7 @@ export function parseMultipleChats(sources: ChatSource[]): ParseResult {
         privateTextsIgnored += 1;
         continue;
       }
+      const timestampMs = parseTimestampMs(msg.timestamp);
       for (const raw of raws) {
         const cleaned = cleanUrl(raw);
         if (!cleaned) continue; // dangerous scheme / not a URL -> dropped
@@ -140,6 +146,7 @@ export function parseMultipleChats(sources: ChatSource[]): ParseResult {
           note: buildNoteSnippet(msg.text),
           sender: msg.sender,
           timestamp: msg.timestamp,
+          timestampMs,
           trackersStripped: cleaned.trackersStripped,
           duplicate,
           sourceFile: source.name,

@@ -37,8 +37,13 @@ export interface ExtractedLink {
   /** Short context snippet from the message that contained the link. */
   note: string;
   sender: string;
-  /** Raw WhatsApp timestamp string ("dd/mm/yyyy, hh:mm[:ss] [AM|PM]"), or "" when unknown. */
+  /** Raw export timestamp (WhatsApp or Telegram, any supported international format), or "" when unknown. */
   timestamp: string;
+  /**
+   * Parsed timestamp in epoch milliseconds (local time for naive dates, UTC
+   * for zoned ISO), or `undefined` when the date is missing/unparseable.
+   */
+  timestampMs?: number;
   /** Number of tracking parameters stripped from this URL. */
   trackersStripped: number;
   /** True when the same canonical key was already seen earlier in the chat. */

@@ -125,6 +125,22 @@ describe("Telegram JSON — parseTelegramJson", () => {
     expect(result.links[1]?.url).toContain("list=PL1");
   });
 
+  it("populates timestampMs from ISO dates", () => {
+    const json = makeTelegramJson([
+      { id: 1, type: "message", date: "2026-12-01T10:00:00", from: "Alice", text: "https://example.com/x" },
+    ]);
+    const result = parseTelegramJson(json, "result.json");
+    expect(result.links[0]?.timestampMs).toBe(new Date(2026, 11, 1, 10, 0, 0).getTime());
+  });
+
+  it("falls back to date_unixtime for timestampMs", () => {
+    const json = makeTelegramJson([
+      { id: 1, type: "message", date: "", date_unixtime: "1764580000", from: "Alice", text: "https://example.com/x" },
+    ]);
+    const result = parseTelegramJson(json, "result.json");
+    expect(result.links[0]?.timestampMs).toBe(1_764_580_000_000);
+  });
+
   it("throws clean error on malformed JSON", () => {
     expect(() => parseTelegramJson("{not valid json", "result.json")).toThrow(/Invalid JSON/);
     expect(() => parseTelegramJson("{truncated", "result.json")).toThrow(/Invalid JSON/);
@@ -247,6 +263,19 @@ describe("Telegram HTML — parseTelegramHtml", () => {
   it("counts messages without links as privateTextsIgnored", () => {
     const result = parseTelegramHtml(SAMPLE_HTML, "messages.html");
     expect(result.stats.privateTextsIgnored).toBe(1);
+  });
+
+  it("populates timestampMs from DD.MM.YYYY HH:MM:SS title dates", () => {
+    const html = `<div class="messages">
+      <div class="message default">
+        <div class="from_name">Alice</div>
+        <div class="date" title="01.12.2026 10:00:00 UTC+03:00">01 Dec 2026, 10:00</div>
+        <div class="text"><a href="https://example.com/x">link</a></div>
+      </div>
+    </div>`;
+    const result = parseTelegramHtml(html, "messages.html");
+    expect(result.links[0]?.timestamp).toBe("01.12.2026 10:00:00 UTC+03:00");
+    expect(result.links[0]?.timestampMs).toBe(new Date(2026, 11, 1, 10, 0, 0).getTime());
   });
 
   it("rejects javascript: href in <a> tags", () => {

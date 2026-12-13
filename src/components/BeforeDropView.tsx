@@ -13,6 +13,9 @@ interface BeforeDropViewProps {
 
 type Tab = "file" | "text";
 
+/** Reject oversized pastes before they reach the worker (keeps the UI responsive). */
+const MAX_PASTE_BYTES = 10 * 1024 * 1024;
+
 const TABS: ReadonlyArray<{ id: Tab; label: string; icon: React.ReactNode }> = [
   { id: "file", label: "Upload File", icon: <Upload aria-hidden="true" className="h-4 w-4" /> },
   { id: "text", label: "Paste Messages", icon: <ClipboardPaste aria-hidden="true" className="h-4 w-4" /> },
@@ -28,10 +31,20 @@ export default function BeforeDropView({
   const [tab, setTab] = useState<Tab>("file");
   const [isDragging, setIsDragging] = useState(false);
   const [text, setText] = useState("");
+  const [pasteError, setPasteError] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const openPicker = () => fileInputRef.current?.click();
+
+  const handleExtractText = () => {
+    if (new Blob([text]).size > MAX_PASTE_BYTES) {
+      setPasteError("Pasted text is over 10 MB. Save it as a .txt file and upload it instead.");
+      return;
+    }
+    setPasteError(null);
+    onParseText(text, "Pasted text");
+  };
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
@@ -140,7 +153,10 @@ export default function BeforeDropView({
           <textarea
             id="chat-text"
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              setText(event.target.value);
+              if (pasteError) setPasteError(null);
+            }}
             rows={10}
             spellCheck={false}
             placeholder="01/12/2026, 09:03 - Maya: check this https://youtu.be/dQw4w9WgXcQ"
@@ -151,7 +167,7 @@ export default function BeforeDropView({
               type="button"
               className={PRIMARY_BUTTON}
               disabled={isParsing || text.trim() === ""}
-              onClick={() => onParseText(text, "Pasted text")}
+              onClick={handleExtractText}
             >
               <Link2 aria-hidden="true" className="h-4 w-4" />
               Extract Links
@@ -165,6 +181,15 @@ export default function BeforeDropView({
               Fill with sample text
             </button>
           </div>
+          {pasteError && (
+            <div
+              role="alert"
+              className="mt-3 flex items-start gap-2 border border-strong bg-subtle px-3 py-2 text-sm text-secondary rounded-lg"
+            >
+              <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+              <span className="break-words">{pasteError}</span>
+            </div>
+          )}
         </div>
       )}
 
@@ -245,6 +270,10 @@ export default function BeforeDropView({
                   <span className="font-mono text-xs">messages.html</span> above.
                 </li>
               </ol>
+              <p className="mt-2 text-xs text-secondary">
+                Mac users: download Telegram Desktop from desktop.telegram.org (the Mac App Store
+                version hides Export).
+              </p>
             </div>
           </div>
         )}
