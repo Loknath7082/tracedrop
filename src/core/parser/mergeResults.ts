@@ -12,6 +12,8 @@ import type { ExtractedLink, ParseResult } from "../../types/chat";
 export function mergeParseResults(results: ParseResult[]): ParseResult {
   const links: ExtractedLink[] = [];
   const seen = new Set<string>();
+  // Map for O(1) lookup of first non-duplicate link by canonicalKey
+  const firstByKey = new Map<string, ExtractedLink>();
   let duplicatesSkipped = 0;
   let trackingRemoved = 0;
   let privateTextsIgnored = 0;
@@ -26,20 +28,19 @@ export function mergeParseResults(results: ParseResult[]): ParseResult {
       } else {
         seen.add(link.canonicalKey);
       }
-      // Preserve/union tags when merging cross-file duplicates
-      const existing = links.find((l) => l.canonicalKey === link.canonicalKey && !l.duplicate);
-      let mergedTags: string[] | undefined;
+      // Clone before any merge writes so caller-owned links are never mutated.
+      const linkToPush: ExtractedLink = duplicate ? { ...link, duplicate: true } : { ...link };
+      // Preserve/union tags when merging cross-file duplicates.
+      const existing = firstByKey.get(link.canonicalKey);
       if (existing) {
-        mergedTags = [...new Set([...(existing.tags ?? []), ...(link.tags ?? [])])];
+        const mergedTags = [...new Set([...(existing.tags ?? []), ...(link.tags ?? [])])];
         if (mergedTags.length > 0) {
           existing.tags = mergedTags;
+          linkToPush.tags = [...mergedTags];
         }
-      } else {
-        mergedTags = link.tags;
+      } else if (!linkToPush.duplicate) {
+        firstByKey.set(link.canonicalKey, linkToPush);
       }
-      const linkToPush = duplicate
-        ? { ...link, duplicate: true, ...(mergedTags?.length ? { tags: mergedTags } : {}) }
-        : link;
       links.push(linkToPush);
       trackingRemoved += link.trackersStripped;
     }

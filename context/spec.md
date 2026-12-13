@@ -63,6 +63,7 @@ Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` /
 - Auto-hiding **Sender Filter** dropdown (M4.9): shown only when ≥ 2 unique senders exist; filters visible links, `Copy {N} Links`, and all exports by selected sender.
 - **Quick Hide (M8)**: a quiet `×` action on each link hides it from the visible list, category counts, `Copy {N} Links`, and every export. The toast offers **Undo**, and a quiet `{N} hidden · Restore all` control restores hidden links; hidden state clears when a new result loads.
 - **Auto-hiding Date-Range Filter (M8)**: a compact `All Time` / `Last 7 Days` / `Last 30 Days` / `Last 6 Months` / `This Year` dropdown appears only when at least one link has a valid `timestampMs` (hidden for undated links); non-`All Time` ranges exclude links without a timestamp.
+- **Auto-hiding Tag Filter (M9)**: a compact `<select>` dropdown (`All Tags` + `#tag (count)` options) appears only when at least one visible link has tags; selecting a tag filters visible links, `Copy {N} Links`, and all exports. If the last link with the active tag is hidden, the filter silently falls back to `All Tags` (no ghost filter).
 - When >1 chat source merged: `sourceFile` shown as quiet muted inline metadata in link list; After Drop title shows merged count + filenames.
 
 ## 5 Mandatory Security Controls
@@ -89,6 +90,7 @@ Extract, clean, deduplicate, categorize, and export links from WhatsApp `.txt` /
 - **X / Amazon dedupe (M7)**: `twitter.com/...?s=20&t=abc` + `x.com/...` → 1; two Amazon product links with different SEO slugs + `/ref=...` → 1; YouTube `t=` timestamps preserved.
 - **International dates + timestamps (M7)**: WhatsApp `DD.MM.YY`, `YYYY-MM-DD`, and `p.m.` formats plus Telegram JSON/HTML dates produce a valid `timestampMs`.
 - **Quick Hide + Date-Range Filter (M8)**: hidden links disappear from visible rows, category counts, Copy and all exports (Undo/Restore restores them); `matchesDateRange` covers 7d/30d/6m/year boundaries and excludes `undefined` timestamps from every non-`all` range.
+- **Auto-hiding Tag Filter + Ghost Filter Prevention (M9)**: tag filter appears only when tags exist, filters links/Copy/exports, and silently falls back to `All Tags` when the last link with the active tag is hidden (no ghost filter).
 - **Cross-app merge (M5)**: WhatsApp `chat.txt` + Telegram `result.json` / `messages.html` sharing the same YouTube ID / IG shortcode → deduped to 1 unique + 1 duplicate, accurate `sourceFile` & CSV `Source` column.
 - **Telegram JSON**: string `text`, array `text` (`text_link` with `href`, `link`), `text_entities`, tracker stripping, private messages ignored, malformed JSON → clean error, prototype-pollution-safe.
 - **Telegram HTML**: `<a href>` extraction, `&amp;` decoding preserving `v=`/`list=` while stripping `si=`, sender (`from_name`) & date extraction, `javascript:`/`data:` hrefs rejected, 500 KB malformed HTML < 500 ms.

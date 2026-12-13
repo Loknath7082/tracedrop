@@ -104,6 +104,13 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
 
   const showTagFilter = tagsWithCounts.length > 0;
 
+  // Effective tag: if the currently selected tag has been hidden (no links remain with that tag),
+  // fall back to "All" so we never leave a ghost filter active.
+  const effectiveTag = useMemo(() => {
+    if (tag === "All") return "All";
+    return tagsWithCounts.some(([t]) => t === tag) ? tag : "All";
+  }, [tag, tagsWithCounts]);
+
   const counts = useMemo(() => {
     const map = new Map<LinkCategory, number>();
     for (const link of baseLinks) {
@@ -117,7 +124,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     const list = baseLinks.filter((link) => {
       if (category !== "All" && link.category !== category) return false;
       if (showSenderFilter && sender !== "All" && link.sender !== sender) return false;
-      if (showTagFilter && tag !== "All" && !link.tags?.includes(tag)) return false;
+      if (showTagFilter && effectiveTag !== "All" && !link.tags?.includes(effectiveTag)) return false;
       if (q === "") return true;
       return (
         link.url.toLowerCase().includes(q) ||
@@ -131,7 +138,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     // Newest First: reverse so recent links appear at top.
     // Oldest First: preserve export order.
     return sortOrder === "newest" ? [...list].reverse() : list;
-  }, [baseLinks, category, query, sortOrder, sender, showSenderFilter, tag, showTagFilter]);
+  }, [baseLinks, category, query, sortOrder, sender, showSenderFilter, effectiveTag, showTagFilter]);
 
   const visible = filtered.slice(0, visibleCount);
   const remaining = filtered.length - visible.length;
@@ -140,7 +147,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     category !== "All" ||
     (showSenderFilter && sender !== "All") ||
     dateRange !== "all" ||
-    (showTagFilter && tag !== "All");
+    (showTagFilter && effectiveTag !== "All");
   const showSourceFile = result.sourceFiles.length > 1;
 
   const hideLink = (link: ExtractedLink) => {
@@ -359,7 +366,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
         )}
         {showTagFilter && (
           <select
-            value={tag}
+            value={effectiveTag}
             onChange={(event) => setTag(event.target.value)}
             aria-label="Filter by tag"
             className={`${INPUT_BASE} py-2 px-3 text-sm text-ink`}

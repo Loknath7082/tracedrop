@@ -20,7 +20,8 @@ interface TrackerBadgeProps {
 
 function TrackerBadge({ count, removedTrackers }: TrackerBadgeProps) {
   const [expanded, setExpanded] = useState(false);
-  const text = count === 1 ? "1 tracker removed" : `${count} trackers removed`;
+  const shortText = count === 1 ? "1 cleaned" : `${count} cleaned`;
+  const longText = count === 1 ? "1 tracker removed" : `${count} trackers removed`;
 
   return (
     <span className="relative inline-flex items-center gap-1.5">
@@ -32,10 +33,11 @@ function TrackerBadge({ count, removedTrackers }: TrackerBadgeProps) {
         className="inline-flex items-center gap-1 font-mono text-[10px] text-accent hover:text-accent/70 focus-visible:outline-2 focus-visible:outline-accent rounded px-1.5 py-0.5 transition-colors"
       >
         <Eye aria-hidden="true" className="h-3 w-3 shrink-0" />
-        <span className="hidden sm:inline">{text}</span>
+        <span className="hidden sm:inline">{longText}</span>
+        <span className="sm:hidden">{shortText}</span>
       </button>
       {expanded && (
-        <div className="absolute bottom-full left-0 mb-1 px-2 py-1.5 bg-ink text-canvas text-[10px] font-mono rounded whitespace-nowrap shadow-md z-10 min-w-max">
+        <div className="absolute bottom-full left-0 mb-1 px-2 py-1.5 bg-ink text-canvas text-[10px] font-mono rounded shadow-md z-10 max-w-[calc(100vw-3rem)] whitespace-normal break-words">
           Removed: {removedTrackers.join(", ")}
         </div>
       )}
