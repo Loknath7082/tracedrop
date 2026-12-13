@@ -12,6 +12,15 @@ export interface CleanedUrl {
   trackersStripped: number;
 }
 
+/** Display domain for a URL (drops a leading `www.`), or the raw input when unparseable. */
+export function getDomain(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
 /** Exact tracking param names that are always stripped. */
 const TRACKING_EXACT = new Set([
   "si",

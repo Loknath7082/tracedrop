@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { stripBidiControls } from "./textUtils";
 
 /**
  * Pure jszip helper — takes raw bytes so it is directly testable in Vitest (node).
@@ -28,15 +29,16 @@ const CHAT_EXTENSIONS = /\.(txt|json|html?)$/i;
  * Sanitize a filename from a zip entry:
  * - basename only (strip directory traversal like ../../../evil.txt)
  * - strip control characters \x00-\x1F and \x7F
+ * - strip bidi embedding/override/isolate controls (\u202A–\u202E, \u2066–\u2069)
  * - strip angle brackets < > (XSS payload prevention)
  * - limit length to 255 chars
  */
 function sanitizeZipFileName(rawName: string): string {
   // Take basename (last path segment)
   const basename = rawName.split("/").pop() ?? rawName;
-  // Remove control chars and angle brackets
+  // Remove control chars, bidi spoofing controls, and angle brackets
   // eslint-disable-next-line no-control-regex
-  const cleaned = basename.replace(/[\x00-\x1F\x7F<>]/g, "");
+  const cleaned = stripBidiControls(basename.replace(/[\x00-\x1F\x7F<>]/g, ""));
   // Limit length
   return cleaned.slice(0, 255);
 }

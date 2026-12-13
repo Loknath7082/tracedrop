@@ -1,6 +1,7 @@
 import type { ExtractedLink, ParseResult } from "../../types/chat";
 import { cleanUrl } from "../cleaner/urlCleaner";
 import { categorizeUrl } from "../categorizer/categorizeUrl";
+import { buildNoteSnippet, createLinkPattern, stripBidiControls } from "./textUtils";
 
 /**
  * WhatsApp chat parser.
@@ -11,31 +12,20 @@ import { categorizeUrl } from "../categorizer/categorizeUrl";
  *   -> cross-file canonical dedupe -> categorize -> stats.
  */
 
-export interface ChatMessage {
+interface ChatMessage {
   timestamp: string;
   sender: string;
   text: string;
 }
 
-export interface ChatSource {
+interface ChatSource {
   name: string;
   text: string;
 }
 
-/**
- * Linear-time link matcher. Two alternatives, no nested quantifiers:
- *   1. Markdown links: [label](url)
- *   2. Plain URLs starting with http://, https:// or www.
- * The URL char class excludes whitespace and closing punctuation so
- * `(url)`, `url.`, `url]` never capture the trailing punctuation.
- */
-function linkPattern(): RegExp {
-  return /\[[^\]\n]*\]\(\s*([^)\s]+)\s*\)|((?:https?:\/\/|www\.)[^\s<>"'`)\]]+)/gi;
-}
-
 /** Extract raw URL candidates from arbitrary text (order preserved). */
 export function extractRawUrls(text: string): string[] {
-  const pattern = linkPattern();
+  const pattern = createLinkPattern();
   const out: string[] = [];
   let m: RegExpExecArray | null;
   while ((m = pattern.exec(text)) !== null) {
@@ -48,12 +38,14 @@ export function extractRawUrls(text: string): string[] {
 
 /** Remove invisible Unicode marks WhatsApp sprinkles into exports. */
 export function normalizeInvisibleUnicode(text: string): string {
-  return text
-    .replace(/\u200E/g, "") // LRM
-    .replace(/\u200F/g, "") // RLM
-    .replace(/\uFEFF/g, "") // BOM / ZWNBSP
-    .replace(/\u202F/g, " ") // narrow no-break space (Android 12h clock: "2:32 PM")
-    .replace(/\u00A0/g, " "); // no-break space
+  return stripBidiControls(
+    text
+      .replace(/\u200E/g, "") // LRM
+      .replace(/\u200F/g, "") // RLM
+      .replace(/\uFEFF/g, "") // BOM / ZWNBSP
+      .replace(/\u202F/g, " ") // narrow no-break space (Android 12h clock: "2:32 PM")
+      .replace(/\u00A0/g, " "), // no-break space
+  );
 }
 
 // Android:  "12/05/2024, 14:32 - Alice: message"   (also 12h: "2:32 PM")
@@ -97,13 +89,6 @@ export function splitMessages(text: string): ChatMessage[] {
   return messages;
 }
 
-/** Short plain-text context snippet for a link (URLs removed, whitespace collapsed). */
-function buildNote(messageText: string): string {
-  const withoutUrls = messageText.replace(linkPattern(), " ");
-  const collapsed = withoutUrls.replace(/\s+/g, " ").trim();
-  return collapsed.slice(0, 120);
-}
-
 /**
  * Parse a single WhatsApp chat text into links + stats.
  * Used by the worker for PARSE_TEXT and PARSE_FILE (single file).
@@ -123,8 +108,14 @@ export function parseMultipleChats(sources: ChatSource[]): ParseResult {
   let duplicatesSkipped = 0;
   let trackingRemoved = 0;
   let privateTextsIgnored = 0;
+  // Sanitize source names once so links and sourceFiles always agree and
+  // bidi-override filename spoofing never reaches the UI or exports.
+  const safeSources = sources.map((source) => ({
+    name: stripBidiControls(source.name),
+    text: source.text,
+  }));
 
-  for (const source of sources) {
+  for (const source of safeSources) {
     const messages = splitMessages(source.text);
     for (const msg of messages) {
       const raws = extractRawUrls(msg.text);
@@ -146,7 +137,7 @@ export function parseMultipleChats(sources: ChatSource[]): ParseResult {
           url: cleaned.url,
           canonicalKey: cleaned.canonicalKey,
           category: categorizeUrl(cleaned.url),
-          note: buildNote(msg.text),
+          note: buildNoteSnippet(msg.text),
           sender: msg.sender,
           timestamp: msg.timestamp,
           trackersStripped: cleaned.trackersStripped,
@@ -158,7 +149,7 @@ export function parseMultipleChats(sources: ChatSource[]): ParseResult {
   }
 
   const uniqueLinks = links.reduce((n, l) => n + (l.duplicate ? 0 : 1), 0);
-  const sourceFiles = [...new Set(sources.map((s) => s.name))];
+  const sourceFiles = [...new Set(safeSources.map((s) => s.name))];
   return {
     links,
     stats: { uniqueLinks, duplicatesSkipped, trackingRemoved, privateTextsIgnored },

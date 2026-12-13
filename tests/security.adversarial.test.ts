@@ -421,3 +421,205 @@ describe("Security M5: Combined guard across mixed formats", () => {
     expect(MAX_CHAT_FILES).toBe(5);
   });
 });
+
+// ─── M6: Black-hat red-team audit ───────────────────────────────────────────
+
+const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069]/;
+
+function telegramHtmlMessage(inner: string, from = "E"): string {
+  return `<div class="messages"><div class="message default"><div class="from_name">${from}</div><div class="date" title="2026-12-01T10:00:00">x</div><div class="text">${inner}</div></div></div>`;
+}
+
+describe("Security M6: Numeric/hex HTML entity XSS bypass", () => {
+  const entityPayloads = [
+    "&#106;avascript:alert(1)",
+    "&#x6A;avascript:alert(1)",
+    "&#X6A;avascript:alert(1)",
+    "&#0000106;avascript:alert(1)",
+    "java&#x73;cript:alert(1)",
+    "&#x6A;avascript&colon;alert(1)",
+    "&#106;avascript&#58;alert(1)",
+  ];
+
+  it.each(entityPayloads)("Telegram HTML rejects href=%s", (href) => {
+    const result = parseTelegramHtml(
+      telegramHtmlMessage(`<a href="${href}">click</a>`),
+      "messages.html",
+    );
+    expect(result.stats.uniqueLinks).toBe(0);
+    expect(result.links).toHaveLength(0);
+  });
+
+  it.each(entityPayloads)("Telegram JSON rejects text_link href=%s", (href) => {
+    const result = parseTelegramJson(
+      JSON.stringify({
+        messages: [{ id: 1, type: "message", date: "2026-12-01T10:00:00", from: "E", text: [{ type: "text_link", text: "x", href }] }],
+      }),
+      "result.json",
+    );
+    expect(result.stats.uniqueLinks).toBe(0);
+    expect(result.links).toHaveLength(0);
+  });
+
+  it("cleanUrl rejects already-decoded javascript/data schemes", () => {
+    expect(cleanUrl("javascript:alert(1)")).toBeNull();
+    expect(cleanUrl("&#106;avascript:alert(1)")).toBeNull();
+    expect(cleanUrl("data:text/html,<script>alert(1)</script>")).toBeNull();
+  });
+
+  it("still decodes &amp; in a legitimate href and keeps v=/list= while stripping si=", () => {
+    const href = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&amp;list=PL1&amp;si=track";
+    const result = parseTelegramHtml(
+      telegramHtmlMessage(`<a href="${href}">video</a>`),
+      "messages.html",
+    );
+    expect(result.stats.uniqueLinks).toBe(1);
+    const url = result.links[0]?.url ?? "";
+    expect(url).toContain("v=dQw4w9WgXcQ");
+    expect(url).toContain("list=PL1");
+    expect(url).not.toContain("si=");
+    expect(url).not.toContain("&amp;");
+    expect(result.stats.trackingRemoved).toBe(1);
+  });
+});
+
+describe("Security M6: Deeply nested JSON stack-overflow DoS", () => {
+  it("6000-level nested JSON throws a clean Error, never a raw RangeError/SyntaxError", () => {
+    const depth = 6000;
+    const deepJson = `${'{"a":'.repeat(depth)}1${"}".repeat(depth)}`;
+    let caught: unknown;
+    try {
+      parseTelegramJson(deepJson, "result.json");
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    const message = (caught as Error).message;
+    expect(message).toMatch(/Invalid JSON|Invalid Telegram JSON/);
+    expect(message).not.toMatch(/call stack|RangeError|SyntaxError|out of memory/i);
+  });
+
+  it("deeply nested JSON with a messages key still fails cleanly or ignores safely", () => {
+    const depth = 6000;
+    const deepJson = `{"messages":${'{"a":'.repeat(depth)}1${"}".repeat(depth)}}`;
+    expect(() => parseTelegramJson(deepJson, "result.json")).toThrow(/Invalid Telegram JSON|Invalid JSON/);
+  });
+});
+
+describe("Security M6: Bidi override spoofing (RLO/LRO/isolates)", () => {
+  it("strips bidi controls from zip entry filenames", async () => {
+    const zip = new JSZip();
+    zip.file("invoice\u202Etxt.exe.txt", "01/12/2026, 10:00 - A: https://example.com");
+    const buf = await zip.generateAsync({ type: "arraybuffer" });
+    const texts = await extractTextsFromZip(buf);
+    expect(texts[0]?.name).not.toMatch(BIDI_CONTROLS);
+    expect(texts[0]?.name).toBe("invoicetxt.exe.txt");
+  });
+
+  it("strips bidi controls from WhatsApp senders and notes", () => {
+    const text = "01/12/2026, 10:00 - Ali\u202Ece: check \u2066https://example.com\u2069 sec\u202Dret\u2069 note";
+    const result = parseMultipleChats([{ name: "chat\u202Etxt.exe.txt", text }]);
+    const link = result.links[0];
+    expect(link).toBeDefined();
+    expect(link?.sender).not.toMatch(BIDI_CONTROLS);
+    expect(link?.note).not.toMatch(BIDI_CONTROLS);
+    expect(link?.sourceFile).not.toMatch(BIDI_CONTROLS);
+    expect(link?.sender).toBe("Alice");
+    expect(link?.sourceFile).toBe("chattxt.exe.txt");
+  });
+
+  it("strips bidi controls from Telegram JSON senders and notes", () => {
+    const json = JSON.stringify({
+      messages: [
+        {
+          id: 1,
+          type: "message",
+          date: "2026-12-01T10:00:00",
+          from: "\u202EEvil\u2066Sender",
+          text: "\u202ECheck this out\u202C https://example.com \u2066now\u2069",
+        },
+      ],
+    });
+    const result = parseTelegramJson(json, "result\u202Ejson.exe");
+    const link = result.links[0];
+    expect(link?.sender).not.toMatch(BIDI_CONTROLS);
+    expect(link?.note).not.toMatch(BIDI_CONTROLS);
+    expect(link?.sourceFile).not.toMatch(BIDI_CONTROLS);
+    expect(link?.sender).toBe("EvilSender");
+  });
+
+  it("strips bidi controls from Telegram HTML from_name and notes", () => {
+    const html = telegramHtmlMessage(
+      "\u202ECheck this out\u202C <a href=\"https://example.com\">link</a> \u2066now\u2069",
+      "\u2067Maya\u202E",
+    );
+    const result = parseTelegramHtml(html, "messages\u202Ehtml.exe");
+    const link = result.links[0];
+    expect(link?.sender).not.toMatch(BIDI_CONTROLS);
+    expect(link?.note).not.toMatch(BIDI_CONTROLS);
+    expect(link?.sourceFile).not.toMatch(BIDI_CONTROLS);
+    expect(link?.sender).toBe("Maya");
+  });
+});
+
+describe("Security M6: Extension spoofing / binary masquerade", () => {
+  // PNG magic bytes + NUL/invalid UTF-8 bytes — definitely not a chat export.
+  const garbage = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01, 0xff, 0xfe, 0x7f, 0x80, 0x00]);
+  const garbageText = new TextDecoder().decode(garbage);
+
+  it(".zip renamed binary fails with a clean Error", async () => {
+    let caught: unknown;
+    try {
+      await extractTextsFromZip(garbage);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    expect((caught as Error).message).toMatch(/Could not read this \.zip/);
+  });
+
+  it(".json renamed binary fails with a clean Error", () => {
+    let caught: unknown;
+    try {
+      parseTelegramJson(garbageText, "evil.json");
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    expect((caught as Error).message).toMatch(/Invalid JSON/);
+    expect((caught as Error).message).not.toMatch(/RangeError|SyntaxError|Unexpected token/);
+  });
+
+  it(".html renamed binary fails with a clean Error", () => {
+    let caught: unknown;
+    try {
+      parseTelegramHtml(garbageText, "evil.html");
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    expect((caught as Error).message).toMatch(/Empty HTML|Not a valid Telegram/);
+  });
+
+  it(".txt renamed binary is ignored safely with zero unhandled exceptions", () => {
+    const result = parseMultipleChats([{ name: "evil.txt", text: garbageText }]);
+    expect(result.links).toHaveLength(0);
+    expect(result.stats.uniqueLinks).toBe(0);
+    expect(result.stats.duplicatesSkipped).toBe(0);
+    expect(result.stats.trackingRemoved).toBe(0);
+  });
+
+  it("valid JSON with null/garbage messages entries is skipped safely", () => {
+    const json = JSON.stringify({
+      messages: [null, 42, "x", [], { type: "message", text: 7 }, { type: "message", from: null, text: null }],
+    });
+    const result = parseTelegramJson(json, "odd.json");
+    expect(result.links).toHaveLength(0);
+    expect(result.stats.uniqueLinks).toBe(0);
+  });
+
+  it("HTML that merely contains class=\"message\" but is not a real export does not crash", () => {
+    const result = parseTelegramHtml('<div class="message"><div class="text">just text, no links</div></div>', "fake.html");
+    expect(result.links).toHaveLength(0);
+  });
+});

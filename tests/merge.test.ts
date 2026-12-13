@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseMultipleChats } from "../src/core/parser/chatParser";
+import { mergeParseResults } from "../src/core/parser/mergeResults";
 import { exportCsv } from "../src/core/exporters/exportCsv";
 import type { ExtractedLink } from "../src/types/chat";
 
@@ -143,5 +144,44 @@ describe("Combined Zip Bomb guard — multiple files/zips", () => {
   it("rejects >50 MB combined uncompressed size", () => {
     const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
     expect(MAX_TOTAL_BYTES).toBe(52428800);
+  });
+});
+
+describe("mergeParseResults — cross-source dedupe flags", () => {
+  it("re-marks a cross-source collision as duplicate and keeps stats consistent", () => {
+    const first = parseMultipleChats([
+      { name: "chat1.txt", text: "01/12/2026, 10:00 - A: https://youtu.be/dQw4w9WgXcQ" },
+    ]);
+    const second = parseMultipleChats([
+      { name: "chat2.txt", text: "01/12/2026, 10:01 - B: https://www.youtube.com/watch?v=dQw4w9WgXcQ" },
+    ]);
+    // Per-source parses both think they are unique.
+    expect(first.links[0]?.duplicate).toBe(false);
+    expect(second.links[0]?.duplicate).toBe(false);
+
+    const merged = mergeParseResults([first, second]);
+    expect(merged.links).toHaveLength(2);
+    expect(merged.links[0]?.duplicate).toBe(false);
+    expect(merged.links[1]?.duplicate).toBe(true);
+    expect(merged.stats.uniqueLinks).toBe(1);
+    expect(merged.stats.duplicatesSkipped).toBe(1);
+    expect(merged.sourceFiles).toEqual(["chat1.txt", "chat2.txt"]);
+    // Include-Duplicates-off filter yields exactly 1 row, matching the stat card.
+    expect(merged.links.filter((l) => !l.duplicate)).toHaveLength(1);
+  });
+
+  it("preserves unique links and sums tracking/private stats across sources", () => {
+    const first = parseMultipleChats([
+      { name: "chat1.txt", text: "01/12/2026, 10:00 - A: https://example.com/?utm_source=x\n01/12/2026, 10:01 - A: no links here" },
+    ]);
+    const second = parseMultipleChats([
+      { name: "chat2.txt", text: "01/12/2026, 10:02 - B: https://other.example/path" },
+    ]);
+    const merged = mergeParseResults([first, second]);
+    expect(merged.stats.uniqueLinks).toBe(2);
+    expect(merged.stats.duplicatesSkipped).toBe(0);
+    expect(merged.stats.trackingRemoved).toBe(1);
+    expect(merged.stats.privateTextsIgnored).toBe(1);
+    expect(merged.links.every((l) => !l.duplicate)).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
 import type { ExtractedLink, ParseResult } from "../../types/chat";
 import { cleanUrl } from "../cleaner/urlCleaner";
 import { categorizeUrl } from "../categorizer/categorizeUrl";
+import { buildNoteSnippet, extractBareUrlCandidates, stripBidiControls } from "./textUtils";
 
 /**
  * Telegram Desktop export parser.
@@ -14,7 +15,7 @@ import { categorizeUrl } from "../categorizer/categorizeUrl";
  * (NO DOM, NO DOMParser, NO innerHTML).
  */
 
-export interface TelegramMessage {
+interface TelegramMessage {
   id: number;
   type: string;
   date: string;
@@ -25,13 +26,13 @@ export interface TelegramMessage {
   text_entities?: TelegramTextEntity[];
 }
 
-export interface TelegramTextEntity {
+interface TelegramTextEntity {
   type: string;
   text: string;
   href?: string;
 }
 
-export interface TelegramJsonRoot {
+interface TelegramJsonRoot {
   name?: string;
   type?: string;
   id?: number;
@@ -43,8 +44,9 @@ export const MAX_CHAT_FILE_BYTES = 50 * 1024 * 1024;
 
 /**
  * Safe JSON parse with prototype pollution protection.
- * Rejects any object that has __proto__, constructor, or toString as own properties
- * at the root level that could be used for pollution.
+ * `JSON.parse` can throw SyntaxError (malformed input) or RangeError
+ * (deeply nested input hitting the engine's stack limit); both are caught
+ * and converted into a clean user-facing error so the Worker never crashes.
  */
 function safeParseJson(jsonText: string): TelegramJsonRoot {
   let parsed: unknown;
@@ -123,23 +125,13 @@ function extractFromTextEntities(entities: TelegramTextEntity[] | undefined): { 
 }
 
 /**
- * Build a short note snippet from message text (URLs removed, whitespace collapsed).
- */
-function buildTelegramNote(text: string): string {
-  // Reuse the WhatsApp link pattern (markdown + plain URLs)
-  const linkPattern = /\[[^\]\n]*\]\(\s*([^)\s]+)\s*\)|((?:https?:\/\/|www\.)[^\s<>"'`)\]]+)/gi;
-  const withoutUrls = text.replace(linkPattern, " ");
-  const collapsed = withoutUrls.replace(/\s+/g, " ").trim();
-  return collapsed.slice(0, 120);
-}
-
-/**
  * Parse Telegram result.json export.
  * Extracts messages, sender, date, links (from text entities and plain text),
  * and passes all URLs through the existing cleanUrl + categorizeUrl + dedupe pipeline.
  */
 export function parseTelegramJson(jsonText: string, sourceName: string): ParseResult {
   const root = safeParseJson(jsonText);
+  const safeSourceName = stripBidiControls(sourceName);
   const links: ExtractedLink[] = [];
   const seen = new Set<string>();
   let duplicatesSkipped = 0;
@@ -147,48 +139,28 @@ export function parseTelegramJson(jsonText: string, sourceName: string): ParseRe
   let privateTextsIgnored = 0;
 
   for (const msg of root.messages) {
-    // Skip non-message types (service messages, etc.)
-    if (msg.type !== "message") continue;
+    // Skip non-message entries (service messages, or spoofed null/garbage items).
+    if (!msg || typeof msg !== "object" || msg.type !== "message") continue;
 
-    const from = typeof msg.from === "string" ? msg.from : "Unknown";
+    const from = typeof msg.from === "string" ? stripBidiControls(msg.from) : "Unknown";
     const date = typeof msg.date === "string" ? msg.date : (msg.date_unixtime ?? "");
 
-    // Extract from main text field
+    // Extract from main text field plus the alternative text_entities format.
     const fromText = extractFromTelegramText(msg.text);
-    // Also check text_entities if present
     const fromEntities = extractFromTextEntities(msg.text_entities);
 
     const allLinks = [...fromText.links, ...fromEntities.links];
     const combinedText = fromText.plainText + "\n" + fromEntities.plainText;
-    const note = buildTelegramNote(combinedText);
+    const note = buildNoteSnippet(combinedText);
 
+    // Fallback: bare URLs in plain text (only when no explicit entities exist).
     if (allLinks.length === 0) {
-      // Check for bare URLs in plain text as fallback
-      const bareUrls = combinedText.match(/(?:https?:\/\/|www\.)[^\s<>"'`)\]]+/gi) ?? [];
-      if (bareUrls.length === 0) {
-        privateTextsIgnored += 1;
-        continue;
+      for (const raw of extractBareUrlCandidates(combinedText)) {
+        allLinks.push({ url: raw, text: raw });
       }
-      for (const raw of bareUrls) {
-        const cleaned = cleanUrl(raw);
-        if (!cleaned) continue;
-        trackingRemoved += cleaned.trackersStripped;
-        const duplicate = seen.has(cleaned.canonicalKey);
-        if (duplicate) duplicatesSkipped += 1;
-        else seen.add(cleaned.canonicalKey);
-
-        links.push({
-          url: cleaned.url,
-          canonicalKey: cleaned.canonicalKey,
-          category: categorizeUrl(cleaned.url),
-          note,
-          sender: from,
-          timestamp: date,
-          trackersStripped: cleaned.trackersStripped,
-          duplicate,
-          sourceFile: sourceName,
-        });
-      }
+    }
+    if (allLinks.length === 0) {
+      privateTextsIgnored += 1;
       continue;
     }
 
@@ -209,7 +181,7 @@ export function parseTelegramJson(jsonText: string, sourceName: string): ParseRe
         timestamp: date,
         trackersStripped: cleaned.trackersStripped,
         duplicate,
-        sourceFile: sourceName,
+        sourceFile: safeSourceName,
       });
     }
   }
@@ -218,7 +190,7 @@ export function parseTelegramJson(jsonText: string, sourceName: string): ParseRe
   return {
     links,
     stats: { uniqueLinks, duplicatesSkipped, trackingRemoved, privateTextsIgnored },
-    sourceFiles: [sourceName],
+    sourceFiles: [safeSourceName],
   };
 }
 
@@ -229,14 +201,34 @@ const HTML_ENTITY_MAP: Record<string, string> = {
   "&lt;": "<",
   "&gt;": ">",
   "&quot;": '"',
-  "&#39;": "'",
-  "&#x27;": "'",
   "&apos;": "'",
   "&nbsp;": " ",
 };
 
+/** Decode a numeric HTML entity code point; leave invalid/surrogate values untouched. */
+function decodeCodePoint(code: number, fallback: string): string {
+  if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return fallback;
+  if (code >= 0xd800 && code <= 0xdfff) return fallback; // surrogate half
+  return String.fromCodePoint(code);
+}
+
+/**
+ * Decode named and numeric HTML entities.
+ *
+ * Numeric decoding is required for parity with browser HTML parsing, but the
+ * decoded value is always re-checked by `cleanUrl`'s protocol allowlist, so
+ * payloads like `&#106;avascript:alert(1)` / `&#x6A;avascript:alert(1)`
+ * decode to `javascript:` and are rejected — never trusted as a URL.
+ */
 function decodeHtmlEntities(str: string): string {
-  return str.replace(/&(?:amp|lt|gt|quot|#39|#x27|apos|nbsp);/gi, (match) => HTML_ENTITY_MAP[match.toLowerCase()] ?? match);
+  return str.replace(/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-zA-Z][a-zA-Z0-9]*));/g, (match, dec, hex, name) => {
+    if (typeof dec === "string" && dec !== "") return decodeCodePoint(Number.parseInt(dec, 10), match);
+    if (typeof hex === "string" && hex !== "") return decodeCodePoint(Number.parseInt(hex, 16), match);
+    if (typeof name === "string" && name !== "") {
+      return HTML_ENTITY_MAP[`&${name.toLowerCase()};`] ?? match;
+    }
+    return match;
+  });
 }
 
 /**
@@ -286,21 +278,6 @@ function extractLinksFromTelegramHtml(html: string): { href: string; text: strin
 }
 
 /**
- * Linear scan for bare URLs in text (http://, https://, www.)
- * Reuses the same pattern as WhatsApp parser.
- */
-function extractBareUrls(text: string): string[] {
-  const pattern = /(?:https?:\/\/|www\.)[^\s<>"'`)\]]+/gi;
-  const out: string[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = pattern.exec(text)) !== null) {
-    out.push(m[0]);
-    if (pattern.lastIndex === m.index) pattern.lastIndex += 1;
-  }
-  return out;
-}
-
-/**
  * Parse a single Telegram message block from HTML.
  * Telegram HTML format typically:
  * <div class="message">
@@ -347,10 +324,12 @@ function parseTelegramHtmlMessages(html: string): { from: string; date: string; 
 
     const msgHtml = html.slice(msgStart, msgEnd);
 
-    // Extract from_name
+    // Extract from_name (bidi controls stripped to prevent sender spoofing)
     let from = "Unknown";
     const fromMatch = msgHtml.match(/class="from_name"[^>]*>([^<]+)</);
-    if (fromMatch && fromMatch[1] !== undefined) from = decodeHtmlEntities(fromMatch[1].trim());
+    if (fromMatch && fromMatch[1] !== undefined) {
+      from = stripBidiControls(decodeHtmlEntities(fromMatch[1]).trim());
+    }
 
     // Extract date from title attribute of class="date"
     let date = "";
@@ -392,6 +371,7 @@ export function parseTelegramHtml(htmlText: string, sourceName: string): ParseRe
     throw new Error("Not a valid Telegram messages.html export — missing message containers.");
   }
 
+  const safeSourceName = stripBidiControls(sourceName);
   const messages = parseTelegramHtmlMessages(htmlText);
   const links: ExtractedLink[] = [];
   const seen = new Set<string>();
@@ -408,11 +388,11 @@ export function parseTelegramHtml(htmlText: string, sourceName: string): ParseRe
     }
 
     // Also extract bare URLs from message text
-    for (const bare of extractBareUrls(msg.text)) {
+    for (const bare of extractBareUrlCandidates(msg.text)) {
       allLinks.push({ url: bare, text: bare });
     }
 
-    const note = buildTelegramNote(msg.text);
+    const note = buildNoteSnippet(msg.text);
 
     if (allLinks.length === 0) {
       privateTextsIgnored += 1;
@@ -436,7 +416,7 @@ export function parseTelegramHtml(htmlText: string, sourceName: string): ParseRe
         timestamp: msg.date,
         trackersStripped: cleaned.trackersStripped,
         duplicate,
-        sourceFile: sourceName,
+        sourceFile: safeSourceName,
       });
     }
   }
@@ -445,8 +425,6 @@ export function parseTelegramHtml(htmlText: string, sourceName: string): ParseRe
   return {
     links,
     stats: { uniqueLinks, duplicatesSkipped, trackingRemoved, privateTextsIgnored },
-    sourceFiles: [sourceName],
+    sourceFiles: [safeSourceName],
   };
 }
-
-export {};

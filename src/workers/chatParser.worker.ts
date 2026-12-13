@@ -1,7 +1,8 @@
 import type { ParseResult, WorkerRequest, WorkerResponse } from "../types/chat";
-import { parseChatText, parseMultipleChats } from "../core/parser/chatParser";
+import { parseChatText } from "../core/parser/chatParser";
 import { parseTelegramJson, parseTelegramHtml, MAX_CHAT_FILE_BYTES } from "../core/parser/telegramParser";
 import { extractTextsFromZip, MAX_CHAT_FILES, MAX_TOTAL_BYTES } from "../core/parser/zipExtractor";
+import { mergeParseResults } from "../core/parser/mergeResults";
 
 /**
  * Web Worker entry — all heavy unzipping/parsing runs off the main thread.
@@ -16,6 +17,43 @@ interface WorkerScope {
   postMessage(message: WorkerResponse): void;
 }
 const workerSelf = self as unknown as WorkerScope;
+
+const SUPPORTED_FILE = /\.(txt|json|html?)$/i;
+const encoder = new TextEncoder();
+
+/** Route one decoded chat file to the parser matching its extension. */
+function parseByExtension(fileName: string, text: string, sourceName: string): ParseResult {
+  if (/\.json$/i.test(fileName)) return parseTelegramJson(text, sourceName);
+  if (/\.html?$/i.test(fileName)) return parseTelegramHtml(text, sourceName);
+  return parseChatText(text, sourceName);
+}
+
+/** Read a chat file after enforcing the raw-size limit (before allocating a string). */
+async function readChatFile(file: File, sourceName: string, errorPrefix: string): Promise<string> {
+  const limit = /\.txt$/i.test(file.name) ? MAX_TOTAL_BYTES : MAX_CHAT_FILE_BYTES;
+  if (file.size > limit) {
+    throw new Error(`${errorPrefix}: "${sourceName}" exceeds the 50 MB limit.`);
+  }
+  return file.text();
+}
+
+/** Accumulate decompressed UTF-8 bytes and enforce the combined 50 MB guard. */
+function addBytes(current: number, text: string): number {
+  const next = current + encoder.encode(text).length;
+  if (next > MAX_TOTAL_BYTES) {
+    throw new Error("Combined Zip Bomb guard: decompressed size exceeds the 50 MB limit.");
+  }
+  return next;
+}
+
+/** Enforce the shared ≤5 chat-sources guard. */
+function addChatFiles(current: number, count: number): number {
+  const next = current + count;
+  if (next > MAX_CHAT_FILES) {
+    throw new Error(`Combined Zip Bomb guard: total chat sources ${next} exceeds the maximum of ${MAX_CHAT_FILES}.`);
+  }
+  return next;
+}
 
 async function handleRequest(request: WorkerRequest): Promise<ParseResult> {
   switch (request.type) {
@@ -35,136 +73,47 @@ async function handleRequest(request: WorkerRequest): Promise<ParseResult> {
         if (/\.zip$/i.test(file.name)) {
           const buffer = await file.arrayBuffer();
           const texts = await extractTextsFromZip(buffer);
-          totalChatFiles += texts.length;
+          totalChatFiles = addChatFiles(totalChatFiles, texts.length);
           for (const t of texts) {
-            // extractTextsFromZip already enforces the streaming guard
-            totalBytes += new TextEncoder().encode(t.content).length;
-            if (totalBytes > MAX_TOTAL_BYTES) {
-              throw new Error(`Combined Zip Bomb guard: decompressed size exceeds the 50 MB limit.`);
-            }
-            // Parse each extracted text as WhatsApp
-            const result = parseChatText(t.content, t.name);
-            allResults.push(result);
+            // extractTextsFromZip already enforces its streaming guard;
+            // this keeps the combined budget accurate across multiple zips.
+            totalBytes = addBytes(totalBytes, t.content);
+            allResults.push(parseByExtension(t.name, t.content, t.name));
           }
-        } else if (/\.txt$/i.test(file.name)) {
-          totalChatFiles += 1;
-          // Check raw .txt file size BEFORE reading (prevents allocating huge strings)
-          if (file.size > MAX_TOTAL_BYTES) {
-            throw new Error(`Combined Zip Bomb guard: .txt file "${sourceName}" exceeds the 50 MB limit.`);
-          }
-          const text = await file.text();
-          totalBytes += new TextEncoder().encode(text).length;
-          if (totalBytes > MAX_TOTAL_BYTES) {
-            throw new Error(`Combined Zip Bomb guard: decompressed size exceeds the 50 MB limit.`);
-          }
-          const result = parseChatText(text, sourceName);
-          allResults.push(result);
-        } else if (/\.json$/i.test(file.name)) {
-          totalChatFiles += 1;
-          if (file.size > MAX_CHAT_FILE_BYTES) {
-            throw new Error(`Combined Zip Bomb guard: .json file "${sourceName}" exceeds the 50 MB limit.`);
-          }
-          const text = await file.text();
-          totalBytes += new TextEncoder().encode(text).length;
-          if (totalBytes > MAX_TOTAL_BYTES) {
-            throw new Error(`Combined Zip Bomb guard: decompressed size exceeds the 50 MB limit.`);
-          }
-          const result = parseTelegramJson(text, sourceName);
-          allResults.push(result);
-        } else if (/\.html?$/i.test(file.name)) {
-          totalChatFiles += 1;
-          if (file.size > MAX_CHAT_FILE_BYTES) {
-            throw new Error(`Combined Zip Bomb guard: .html file "${sourceName}" exceeds the 50 MB limit.`);
-          }
-          const text = await file.text();
-          totalBytes += new TextEncoder().encode(text).length;
-          if (totalBytes > MAX_TOTAL_BYTES) {
-            throw new Error(`Combined Zip Bomb guard: decompressed size exceeds the 50 MB limit.`);
-          }
-          const result = parseTelegramHtml(text, sourceName);
-          allResults.push(result);
-        } else {
+          continue;
+        }
+
+        if (!SUPPORTED_FILE.test(file.name)) {
           throw new Error("Unsupported file type — drop a WhatsApp (.txt/.zip) or Telegram (.json/.html) export.");
         }
+
+        totalChatFiles = addChatFiles(totalChatFiles, 1);
+        const text = await readChatFile(file, sourceName, "Combined Zip Bomb guard");
+        totalBytes = addBytes(totalBytes, text);
+        allResults.push(parseByExtension(file.name, text, sourceName));
       }
 
-      if (totalChatFiles > MAX_CHAT_FILES) {
-        throw new Error(`Combined Zip Bomb guard: total chat sources ${totalChatFiles} exceeds the maximum of ${MAX_CHAT_FILES}.`);
-      }
-
-      // Merge all results with cross-file deduplication
       return mergeParseResults(allResults);
     }
     case "PARSE_FILE": {
       const file = request.file!;
-      const fileName = file.name;
 
-      if (/\.zip$/i.test(fileName)) {
+      if (/\.zip$/i.test(file.name)) {
         const buffer = await file.arrayBuffer();
         const texts = await extractTextsFromZip(buffer);
-        // For single zip, merge all texts and parse
-        const sources = texts.map((t) => ({ name: t.name, text: t.content }));
-        return parseMultipleChats(sources);
+        return mergeParseResults(
+          texts.map((t) => parseByExtension(t.name, t.content, t.name)),
+        );
       }
-      if (/\.txt$/i.test(fileName)) {
-        // Check raw .txt file size BEFORE reading
-        if (file.size > MAX_TOTAL_BYTES) {
-          throw new Error(`Zip Bomb guard: .txt file "${fileName}" exceeds the 50 MB limit.`);
-        }
-        const text = await file.text();
-        return parseChatText(text, fileName);
+
+      if (!SUPPORTED_FILE.test(file.name)) {
+        throw new Error("Unsupported file type — drop a WhatsApp (.txt/.zip) or Telegram (.json/.html) export.");
       }
-      if (/\.json$/i.test(fileName)) {
-        if (file.size > MAX_CHAT_FILE_BYTES) {
-          throw new Error(`Zip Bomb guard: .json file "${fileName}" exceeds the 50 MB limit.`);
-        }
-        const text = await file.text();
-        return parseTelegramJson(text, fileName);
-      }
-      if (/\.html?$/i.test(fileName)) {
-        if (file.size > MAX_CHAT_FILE_BYTES) {
-          throw new Error(`Zip Bomb guard: .html file "${fileName}" exceeds the 50 MB limit.`);
-        }
-        const text = await file.text();
-        return parseTelegramHtml(text, fileName);
-      }
-      throw new Error("Unsupported file type — drop a WhatsApp (.txt/.zip) or Telegram (.json/.html) export.");
+
+      const text = await readChatFile(file, file.name, "Zip Bomb guard");
+      return parseByExtension(file.name, text, file.name);
     }
   }
-}
-
-/** Merge multiple ParseResult with cross-file canonical deduplication. */
-function mergeParseResults(results: ParseResult[]): ParseResult {
-  const links: ParseResult["links"] = [];
-  const seen = new Set<string>();
-  let duplicatesSkipped = 0;
-  let trackingRemoved = 0;
-  let privateTextsIgnored = 0;
-  const sourceFilesSet = new Set<string>();
-
-  for (const result of results) {
-    for (const sf of result.sourceFiles) sourceFilesSet.add(sf);
-    for (const link of result.links) {
-      const duplicate = seen.has(link.canonicalKey);
-      if (duplicate) {
-        duplicatesSkipped += 1;
-      } else {
-        seen.add(link.canonicalKey);
-      }
-      links.push(link);
-      trackingRemoved += link.trackersStripped;
-    }
-    // Note: privateTextsIgnored is not tracked per-link in the current structure
-    // We'll sum the stats from each result
-    privateTextsIgnored += result.stats.privateTextsIgnored;
-  }
-
-  const uniqueLinks = links.reduce((n, l) => n + (l.duplicate ? 0 : 1), 0);
-  return {
-    links,
-    stats: { uniqueLinks, duplicatesSkipped, trackingRemoved, privateTextsIgnored },
-    sourceFiles: [...sourceFilesSet],
-  };
 }
 
 workerSelf.onmessage = (event: MessageEvent<WorkerRequest>) => {
@@ -181,5 +130,3 @@ workerSelf.onmessage = (event: MessageEvent<WorkerRequest>) => {
     }
   })();
 };
-
-export {};

@@ -1,4 +1,5 @@
 import type { ExtractedLink } from "../../types/chat";
+import { getDomain } from "../cleaner/urlCleaner";
 
 /**
  * Notion/Obsidian-ready Markdown export.
@@ -10,15 +11,6 @@ function escapeMarkdown(value: string): string {
     .replace(/\\/g, "\\\\") // escape backslashes first
     .replace(/\[/g, "\\[").replace(/\]/g, "\\]") // escape brackets
     .replace(/\(/g, "\\(").replace(/\)/g, "\\)"); // escape parentheses
-}
-
-function getDomain(url: string): string {
-  try {
-    const hostname = new URL(url).hostname;
-    return hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
 }
 
 export function exportMarkdown(links: ExtractedLink[], title = "TraceDrop Exported Links"): string {

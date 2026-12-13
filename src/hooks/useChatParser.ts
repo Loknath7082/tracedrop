@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ParseResult, WorkerRequest, WorkerResponse } from "../types/chat";
 
 export interface UseChatParser {
-  parseFile: (file: File) => void;
   parseText: (text: string, sourceName?: string) => void;
   addFiles: (files: File[]) => void;
   reset: () => void;
@@ -117,14 +116,6 @@ export function useChatParser(): UseChatParser {
     };
   }, [dispatch]);
 
-  const parseFile = useCallback(
-    (file: File) => {
-      currentSourcesRef.current = [file];
-      send({ request: { type: "PARSE_FILE", file }, sourceName: null });
-    },
-    [send],
-  );
-
   const parseText = useCallback(
     (text: string, sourceName?: string) => {
       currentSourcesRef.current = [];
@@ -153,5 +144,5 @@ export function useChatParser(): UseChatParser {
     setIsParsing(false);
   }, []);
 
-  return { parseFile, parseText, addFiles, reset, isParsing, result, error };
+  return { parseText, addFiles, reset, isParsing, result, error };
 }

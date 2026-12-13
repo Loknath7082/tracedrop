@@ -1,6 +1,7 @@
 import { Copy, ExternalLink, Check } from "lucide-react";
 import { useState } from "react";
 import type { ExtractedLink } from "../types/chat";
+import { getDomain } from "../core/cleaner/urlCleaner";
 import PlatformIcon from "./PlatformIcon";
 import { CARD, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./classes";
 
@@ -9,16 +10,6 @@ interface LinkListProps {
   onCopyLink: (link: ExtractedLink) => void;
   /** When >1 source files merged, show sourceFile in metadata. */
   showSourceFile: boolean;
-}
-
-/** Extract domain from URL for bold display. */
-function getDomain(url: string): string {
-  try {
-    const hostname = new URL(url).hostname;
-    return hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
 }
 
 /**
