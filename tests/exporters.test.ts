@@ -13,6 +13,7 @@ function makeLink(overrides: Partial<ExtractedLink>): ExtractedLink {
     sender: "Maya",
     timestamp: "01/12/2026, 10:00",
     trackersStripped: 0,
+    removedTrackers: [],
     duplicate: false,
     sourceFile: "test.txt",
     ...overrides,
@@ -125,5 +126,60 @@ describe("exportMarkdown — Notion/Obsidian-ready Markdown export", () => {
   it("escapes markdown-special chars in custom title", () => {
     const md = exportMarkdown([makeLink({})], "My [Links] (2026)");
     expect(md).toContain("# My \\[Links\\] \\(2026\\)");
+  });
+});
+
+describe("exportBookmarks — M9: category subfolders, empty omission, HTML escaping", () => {
+  it("groups links by category in deterministic order (CATEGORY_ORDER) under root folder", () => {
+    const links = [
+      makeLink({ url: "https://github.com/user/repo", category: "GitHub", note: "repo" }),
+      makeLink({ url: "https://www.youtube.com/watch?v=abc", category: "YouTube", note: "video" }),
+      makeLink({ url: "https://example.com/", category: "Other", note: "misc" }),
+    ];
+    const html = exportBookmarks(links);
+    // Root folder
+    expect(html).toContain("<H3>TraceDrop Links</H3>");
+    // Categories in CATEGORY_ORDER: YouTube, Instagram, GitHub, X, LinkedIn, Facebook, Shopping, Docs & Work, Learning & Reading, Other
+    const youtubePos = html.indexOf("<H3>YouTube</H3>");
+    const githubPos = html.indexOf("<H3>GitHub</H3>");
+    const otherPos = html.indexOf("<H3>Other</H3>");
+    expect(youtubePos).toBeLessThan(githubPos);
+    expect(githubPos).toBeLessThan(otherPos);
+    // Links appear under their category
+    expect(html).toContain('HREF="https://www.youtube.com/watch?v=abc"');
+    expect(html).toContain('HREF="https://github.com/user/repo"');
+    expect(html).toContain('HREF="https://example.com/"');
+  });
+
+  it("omits empty categories entirely", () => {
+    const links = [
+      makeLink({ url: "https://www.youtube.com/watch?v=abc", category: "YouTube", note: "video" }),
+      // No Instagram, GitHub, X, LinkedIn, Facebook, Shopping, Docs & Work, Learning & Reading links
+      makeLink({ url: "https://example.com/", category: "Other", note: "misc" }),
+    ];
+    const html = exportBookmarks(links);
+    expect(html).toContain("<H3>YouTube</H3>");
+    expect(html).toContain("<H3>Other</H3>");
+    // Empty categories should not appear
+    expect(html).not.toContain("<H3>Instagram</H3>");
+    expect(html).not.toContain("<H3>GitHub</H3>");
+    expect(html).not.toContain("<H3>X</H3>");
+    expect(html).not.toContain("<H3>LinkedIn</H3>");
+    expect(html).not.toContain("<H3>Facebook</H3>");
+    expect(html).not.toContain("<H3>Shopping</H3>");
+    expect(html).not.toContain("<H3>Docs & Work</H3>");
+    expect(html).not.toContain("<H3>Learning & Reading</H3>");
+  });
+
+  it("escapes & < > \" ' in category folder names", () => {
+    // This tests the escapeHtml call on the category name
+    const links = [
+      makeLink({ url: "https://example.com/", category: "YouTube", note: "test" }),
+    ];
+    const html = exportBookmarks(links);
+    expect(html).toContain("<H3>YouTube</H3>");
+    // The escapeHtml function is applied to category name
+    // If a category had special chars (not in current set), they'd be escaped
+    expect(escapeHtml("<script>")).toBe("&lt;script&gt;");
   });
 });

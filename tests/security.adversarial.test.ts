@@ -32,6 +32,7 @@ function makeLink(overrides: Partial<ExtractedLink>): ExtractedLink {
     sender: "Maya",
     timestamp: "01/12/2026, 10:00",
     trackersStripped: 0,
+    removedTrackers: [],
     duplicate: false,
     sourceFile: "chat.txt",
     ...overrides,

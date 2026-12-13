@@ -1,7 +1,7 @@
 import type { ExtractedLink, ParseResult } from "../../types/chat";
 import { cleanUrl } from "../cleaner/urlCleaner";
 import { categorizeUrl } from "../categorizer/categorizeUrl";
-import { buildNoteSnippet, createLinkPattern, parseTimestampMs, stripBidiControls } from "./textUtils";
+import { buildNoteSnippet, createLinkPattern, extractHashtags, parseTimestampMs, stripBidiControls } from "./textUtils";
 
 /**
  * WhatsApp chat parser.
@@ -129,6 +129,8 @@ export function parseMultipleChats(sources: ChatSource[]): ParseResult {
         continue;
       }
       const timestampMs = parseTimestampMs(msg.timestamp);
+      const note = buildNoteSnippet(msg.text);
+      const tags = extractHashtags(note);
       for (const raw of raws) {
         const cleaned = cleanUrl(raw);
         if (!cleaned) continue; // dangerous scheme / not a URL -> dropped
@@ -143,11 +145,13 @@ export function parseMultipleChats(sources: ChatSource[]): ParseResult {
           url: cleaned.url,
           canonicalKey: cleaned.canonicalKey,
           category: categorizeUrl(cleaned.url),
-          note: buildNoteSnippet(msg.text),
+          note,
           sender: msg.sender,
           timestamp: msg.timestamp,
           timestampMs,
           trackersStripped: cleaned.trackersStripped,
+          removedTrackers: cleaned.removedTrackers,
+          ...(tags.length > 0 ? { tags } : {}),
           duplicate,
           sourceFile: source.name,
         });

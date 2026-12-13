@@ -127,3 +127,30 @@ describe("urlCleaner — Amazon canonical dedupe", () => {
     expect(a?.canonicalKey).not.toBe(b?.canonicalKey);
   });
 });
+
+describe("urlCleaner — M9: removedTrackers array", () => {
+  it("returns removedTrackers array with UTM params", () => {
+    const cleaned = cleanUrl("https://example.com/page?utm_source=wa&utm_medium=chat&utm_campaign=spring");
+    expect(cleaned?.removedTrackers).toEqual(["utm_source", "utm_medium", "utm_campaign"]);
+  });
+
+  it("returns removedTrackers with YouTube si param", () => {
+    const cleaned = cleanUrl("https://www.youtube.com/watch?v=abc123&si=xyz");
+    expect(cleaned?.removedTrackers).toEqual(["si"]);
+  });
+
+  it("returns removedTrackers with X/Twitter s and t params", () => {
+    const cleaned = cleanUrl("https://x.com/user/status/123?s=20&t=abc");
+    expect(cleaned?.removedTrackers).toEqual(["s", "t"]);
+  });
+
+  it("returns removedTrackers with Amazon /ref= path segment", () => {
+    const cleaned = cleanUrl("https://www.amazon.com/dp/B09XS7JWHH/ref=sr_1_3");
+    expect(cleaned?.removedTrackers).toEqual(["ref"]);
+  });
+
+  it("returns empty removedTrackers for clean URLs", () => {
+    const cleaned = cleanUrl("https://example.com/clean-page");
+    expect(cleaned?.removedTrackers).toEqual([]);
+  });
+});

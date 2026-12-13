@@ -34,6 +34,32 @@ export function buildNoteSnippet(text: string): string {
   return stripBidiControls(collapsed).slice(0, 120);
 }
 
+/** Hex colors (`#fff`, `#1a2b3c`) must never become tags. */
+const HEX_COLOR = /^(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/;
+
+/**
+ * Extract lowercase `#hashtags` from cleaned note text.
+ *
+ * Tags start with a letter, are 2–30 characters long (letters, digits, `_`,
+ * `-`), and are deduplicated in first-seen order. URL fragments are ignored
+ * both by stripping URLs first and by requiring a non-URL boundary before `#`.
+ * Pure numeric and common hexadecimal color codes (`#123456`, `#fff`) are skipped.
+ */
+export function extractHashtags(text: string): string[] {
+  const withoutUrls = text.replace(createLinkPattern(), " ");
+  const pattern = /(^|[^\w#/])#([A-Za-z][A-Za-z0-9_-]{1,29})(?![A-Za-z0-9_-])/g;
+  const tags: string[] = [];
+  const seen = new Set<string>();
+  let m: RegExpExecArray | null;
+  while ((m = pattern.exec(withoutUrls)) !== null) {
+    const tag = (m[2] ?? "").toLowerCase();
+    if (tag === "" || HEX_COLOR.test(tag) || seen.has(tag)) continue;
+    seen.add(tag);
+    tags.push(tag);
+  }
+  return tags;
+}
+
 function toEpochMs(
   year: number,
   month: number,

@@ -11,6 +11,7 @@ export interface CleanedUrl {
   url: string;
   canonicalKey: string;
   trackersStripped: number;
+  removedTrackers: string[];
 }
 
 /** Display domain for a URL (drops a leading `www.`), or the raw input when unparseable. */
@@ -139,7 +140,7 @@ function canonicalKeyFor(u: URL): string {
   );
 }
 
-function stripTrackingParams(u: URL): number {
+function stripTrackingParams(u: URL, removedTrackers: Set<string>): number {
   let removed = 0;
   const keys = [...u.searchParams.keys()];
   for (const key of keys) {
@@ -148,6 +149,7 @@ function stripTrackingParams(u: URL): number {
     const isTracker = TRACKING_EXACT.has(lower) || TRACKING_PREFIXES.some((p) => lower.startsWith(p));
     if (isTracker) {
       u.searchParams.delete(key);
+      removedTrackers.add(lower);
       removed += 1;
     }
   }
@@ -159,12 +161,13 @@ function stripTrackingParams(u: URL): number {
  * Strip X / Twitter share params `s` and `t`.
  * Scoped to X hosts so YouTube's functional `t=` timestamp is never touched.
  */
-function stripXShareParams(u: URL): number {
+function stripXShareParams(u: URL, removedTrackers: Set<string>): number {
   let removed = 0;
   for (const key of [...u.searchParams.keys()]) {
     const lower = key.toLowerCase();
     if (lower === "s" || lower === "t") {
       u.searchParams.delete(key);
+      removedTrackers.add(lower);
       removed += 1;
     }
   }
@@ -176,12 +179,13 @@ function stripXShareParams(u: URL): number {
  * Strip Amazon `/ref=...` path segments (e.g. `/dp/ASIN/ref=sr_1_3`).
  * Query `ref=` is already handled by the global tracking denylist.
  */
-function stripAmazonRefSegments(u: URL): number {
+function stripAmazonRefSegments(u: URL, removedTrackers: Set<string>): number {
   const segments = u.pathname.split("/");
   const kept: string[] = [];
   let removed = 0;
   for (const segment of segments) {
     if (/^ref(?:=|%3D)/i.test(segment)) {
+      removedTrackers.add("ref");
       removed += 1;
     } else {
       kept.push(segment);
@@ -212,13 +216,15 @@ export function cleanUrl(raw: string): CleanedUrl | null {
   if (u.protocol !== "http:" && u.protocol !== "https:") return null;
 
   const host = u.hostname.toLowerCase();
+  const removedTrackers = new Set<string>();
   const trackersStripped =
-    stripTrackingParams(u) +
-    (isXHost(host) ? stripXShareParams(u) : 0) +
-    (isAmazonHost(host) ? stripAmazonRefSegments(u) : 0);
+    stripTrackingParams(u, removedTrackers) +
+    (isXHost(host) ? stripXShareParams(u, removedTrackers) : 0) +
+    (isAmazonHost(host) ? stripAmazonRefSegments(u, removedTrackers) : 0);
   return {
     url: u.toString(),
     canonicalKey: canonicalKeyFor(u),
     trackersStripped,
+    removedTrackers: [...removedTrackers],
   };
 }

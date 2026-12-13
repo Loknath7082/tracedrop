@@ -13,6 +13,7 @@ function makeLink(overrides: Partial<ExtractedLink>): ExtractedLink {
     sender: "Maya",
     timestamp: "2026-12-01T10:00:00",
     trackersStripped: 0,
+    removedTrackers: [],
     duplicate: false,
     sourceFile: "result.json",
     ...overrides,

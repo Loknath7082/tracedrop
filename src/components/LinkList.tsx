@@ -1,4 +1,4 @@
-import { Copy, ExternalLink, Check, X } from "lucide-react";
+import { Copy, ExternalLink, Check, X, Eye } from "lucide-react";
 import { useState } from "react";
 import type { ExtractedLink } from "../types/chat";
 import { getDomain } from "../core/cleaner/urlCleaner";
@@ -11,6 +11,36 @@ interface LinkListProps {
   onHideLink: (link: ExtractedLink) => void;
   /** When >1 source files merged, show sourceFile in metadata. */
   showSourceFile: boolean;
+}
+
+interface TrackerBadgeProps {
+  count: number;
+  removedTrackers: string[];
+}
+
+function TrackerBadge({ count, removedTrackers }: TrackerBadgeProps) {
+  const [expanded, setExpanded] = useState(false);
+  const text = count === 1 ? "1 tracker removed" : `${count} trackers removed`;
+
+  return (
+    <span className="relative inline-flex items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => setExpanded(!expanded)}
+        aria-expanded={expanded}
+        aria-label={expanded ? "Hide removed trackers" : "Show removed trackers"}
+        className="inline-flex items-center gap-1 font-mono text-[10px] text-accent hover:text-accent/70 focus-visible:outline-2 focus-visible:outline-accent rounded px-1.5 py-0.5 transition-colors"
+      >
+        <Eye aria-hidden="true" className="h-3 w-3 shrink-0" />
+        <span className="hidden sm:inline">{text}</span>
+      </button>
+      {expanded && (
+        <div className="absolute bottom-full left-0 mb-1 px-2 py-1.5 bg-ink text-canvas text-[10px] font-mono rounded whitespace-nowrap shadow-md z-10 min-w-max">
+          Removed: {removedTrackers.join(", ")}
+        </div>
+      )}
+    </span>
+  );
 }
 
 /**
@@ -45,8 +75,8 @@ export default function LinkList({ links, onCopyLink, onHideLink, showSourceFile
         }
         if (link.trackersStripped > 0) {
           metaParts.push(
-            <span key="trackers" className="text-accent">
-              · {link.trackersStripped} tracker{link.trackersStripped === 1 ? "" : "s"} cleaned
+            <span key="trackers" className="flex items-center gap-1">
+              <TrackerBadge count={link.trackersStripped} removedTrackers={link.removedTrackers} />
             </span>
           );
         }

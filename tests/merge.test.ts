@@ -81,6 +81,7 @@ describe("exportCsv — Source column with formula-injection escaping", () => {
       sender: "Maya",
       timestamp: "01/12/2026, 10:00",
       trackersStripped: 0,
+      removedTrackers: [],
       duplicate: false,
       sourceFile: "chat.txt",
       ...overrides,
@@ -183,5 +184,32 @@ describe("mergeParseResults — cross-source dedupe flags", () => {
     expect(merged.stats.trackingRemoved).toBe(1);
     expect(merged.stats.privateTextsIgnored).toBe(1);
     expect(merged.links.every((l) => !l.duplicate)).toBe(true);
+  });
+});
+
+describe("mergeParseResults — M9: cross-file tag merge", () => {
+  it("unions tags when the same canonical URL appears in multiple chats", () => {
+    const first = parseMultipleChats([
+      { name: "chat1.txt", text: "01/12/2026, 10:00 - A: https://example.com/x #tag1 #tag2" },
+    ]);
+    const second = parseMultipleChats([
+      { name: "chat2.txt", text: "01/12/2026, 10:01 - B: https://example.com/x #tag2 #tag3" },
+    ]);
+    const merged = mergeParseResults([first, second]);
+    const unique = merged.links.find((l) => !l.duplicate);
+    expect(unique?.tags).toEqual(expect.arrayContaining(["tag1", "tag2", "tag3"]));
+    expect(unique?.tags?.length).toBe(3);
+  });
+
+  it("preserves tags when only one source has them", () => {
+    const first = parseMultipleChats([
+      { name: "chat1.txt", text: "01/12/2026, 10:00 - A: https://example.com/x #tag1" },
+    ]);
+    const second = parseMultipleChats([
+      { name: "chat2.txt", text: "01/12/2026, 10:01 - B: https://example.com/x" },
+    ]);
+    const merged = mergeParseResults([first, second]);
+    const unique = merged.links.find((l) => !l.duplicate);
+    expect(unique?.tags).toEqual(["tag1"]);
   });
 });

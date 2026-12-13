@@ -180,3 +180,53 @@ describe("chatParser — canonical dedupe + stats", () => {
     expect(result.stats.uniqueLinks).toBe(1);
   });
 });
+
+describe("chatParser — M9: hashtag extraction", () => {
+  it("extracts #hashtags from message text", () => {
+    const result = parseChatText(
+      "01/12/2026, 10:00 - Maya: check this https://example.com/x #cool #awesome",
+      "test",
+    );
+    expect(result.links[0]?.tags).toEqual(["cool", "awesome"]);
+  });
+
+  it("ignores URL fragments (#fragment in URLs)", () => {
+    const result = parseChatText(
+      "01/12/2026, 10:00 - Maya: https://example.com/page#section1 and #real-tag",
+      "test",
+    );
+    expect(result.links[0]?.tags).toEqual(["real-tag"]);
+  });
+
+  it("ignores hex color codes like #123456, #fff, #a1b2c3", () => {
+    const result = parseChatText(
+      "01/12/2026, 10:00 - Maya: colors #123456 #fff #a1b2c3 but #real-tag works https://example.com/x",
+      "test",
+    );
+    expect(result.links[0]?.tags).toEqual(["real-tag"]);
+  });
+
+  it("normalizes tags to lowercase", () => {
+    const result = parseChatText(
+      "01/12/2026, 10:00 - Maya: #Cool #AWESOME #MixedCase https://example.com/x",
+      "test",
+    );
+    expect(result.links[0]?.tags).toEqual(["cool", "awesome", "mixedcase"]);
+  });
+
+  it("deduplicates tags in first-seen order", () => {
+    const result = parseChatText(
+      "01/12/2026, 10:00 - Maya: #one #two #one #three #two https://example.com/x",
+      "test",
+    );
+    expect(result.links[0]?.tags).toEqual(["one", "two", "three"]);
+  });
+
+  it("returns undefined tags when no hashtags present", () => {
+    const result = parseChatText(
+      "01/12/2026, 10:00 - Maya: no tags here https://example.com/x",
+      "test",
+    );
+    expect(result.links[0]?.tags).toBeUndefined();
+  });
+});

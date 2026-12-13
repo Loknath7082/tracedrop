@@ -1,4 +1,4 @@
-import type { ParseResult } from "../../types/chat";
+import type { ExtractedLink, ParseResult } from "../../types/chat";
 
 /**
  * Merge multiple `ParseResult`s (WhatsApp and Telegram, any mix) with
@@ -10,7 +10,7 @@ import type { ParseResult } from "../../types/chat";
  * preserved per link.
  */
 export function mergeParseResults(results: ParseResult[]): ParseResult {
-  const links: ParseResult["links"] = [];
+  const links: ExtractedLink[] = [];
   const seen = new Set<string>();
   let duplicatesSkipped = 0;
   let trackingRemoved = 0;
@@ -26,7 +26,21 @@ export function mergeParseResults(results: ParseResult[]): ParseResult {
       } else {
         seen.add(link.canonicalKey);
       }
-      links.push(duplicate ? { ...link, duplicate: true } : link);
+      // Preserve/union tags when merging cross-file duplicates
+      const existing = links.find((l) => l.canonicalKey === link.canonicalKey && !l.duplicate);
+      let mergedTags: string[] | undefined;
+      if (existing) {
+        mergedTags = [...new Set([...(existing.tags ?? []), ...(link.tags ?? [])])];
+        if (mergedTags.length > 0) {
+          existing.tags = mergedTags;
+        }
+      } else {
+        mergedTags = link.tags;
+      }
+      const linkToPush = duplicate
+        ? { ...link, duplicate: true, ...(mergedTags?.length ? { tags: mergedTags } : {}) }
+        : link;
+      links.push(linkToPush);
       trackingRemoved += link.trackersStripped;
     }
     privateTextsIgnored += result.stats.privateTextsIgnored;

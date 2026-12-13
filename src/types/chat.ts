@@ -46,6 +46,10 @@ export interface ExtractedLink {
   timestampMs?: number;
   /** Number of tracking parameters stripped from this URL. */
   trackersStripped: number;
+  /** Exact tracker param names stripped from this URL (deduplicated). */
+  removedTrackers: string[];
+  /** Lowercase `#hashtags` extracted from the cleaned message note (deduplicated). */
+  tags?: string[];
   /** True when the same canonical key was already seen earlier in the chat. */
   duplicate: boolean;
   /** Filename of the originating chat source (e.g., "chat1.txt"). */

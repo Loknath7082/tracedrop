@@ -1,7 +1,7 @@
 import type { ExtractedLink, ParseResult } from "../../types/chat";
 import { cleanUrl } from "../cleaner/urlCleaner";
 import { categorizeUrl } from "../categorizer/categorizeUrl";
-import { buildNoteSnippet, extractBareUrlCandidates, parseTimestampMs, stripBidiControls } from "./textUtils";
+import { buildNoteSnippet, extractBareUrlCandidates, extractHashtags, parseTimestampMs, stripBidiControls } from "./textUtils";
 
 /**
  * Telegram Desktop export parser.
@@ -161,6 +161,7 @@ export function parseTelegramJson(jsonText: string, sourceName: string): ParseRe
     const allLinks = [...fromText.links, ...fromEntities.links];
     const combinedText = fromText.plainText + "\n" + fromEntities.plainText;
     const note = buildNoteSnippet(combinedText);
+    const tags = extractHashtags(note);
 
     // Fallback: bare URLs in plain text (only when no explicit entities exist).
     if (allLinks.length === 0) {
@@ -190,6 +191,8 @@ export function parseTelegramJson(jsonText: string, sourceName: string): ParseRe
         timestamp: date,
         timestampMs,
         trackersStripped: cleaned.trackersStripped,
+        removedTrackers: cleaned.removedTrackers,
+        ...(tags.length > 0 ? { tags } : {}),
         duplicate,
         sourceFile: safeSourceName,
       });
@@ -403,6 +406,7 @@ export function parseTelegramHtml(htmlText: string, sourceName: string): ParseRe
     }
 
     const note = buildNoteSnippet(msg.text);
+    const tags = extractHashtags(note);
 
     if (allLinks.length === 0) {
       privateTextsIgnored += 1;
@@ -426,6 +430,8 @@ export function parseTelegramHtml(htmlText: string, sourceName: string): ParseRe
         timestamp: msg.date,
         timestampMs: parseTimestampMs(msg.date),
         trackersStripped: cleaned.trackersStripped,
+        removedTrackers: cleaned.removedTrackers,
+        ...(tags.length > 0 ? { tags } : {}),
         duplicate,
         sourceFile: safeSourceName,
       });

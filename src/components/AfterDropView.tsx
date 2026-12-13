@@ -41,6 +41,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
   const [category, setCategory] = useState<LinkCategory | "All">("All");
   const [sender, setSender] = useState<string>("All");
   const [dateRange, setDateRange] = useState<DateRangeOption>("all");
+  const [tag, setTag] = useState<string>("All");
   const [fileInputRef, setFileInputRef] = useState<HTMLInputElement | null>(null);
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
   // Hiding is scoped to the result object it was recorded against, so a newly
@@ -52,7 +53,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
   const hiddenIds = hiddenState.result === result ? hiddenState.ids : EMPTY_HIDDEN;
   // Pagination is keyed to the active filter set, so changing filters resets
   // to the first page without an effect-driven setState.
-  const filterKey = `${query}\u0000${category}\u0000${includeDuplicates}\u0000${sortOrder}\u0000${sender}\u0000${dateRange}\u0000${[...hiddenIds].sort().join("\u0001")}`;
+  const filterKey = `${query}\u0000${category}\u0000${includeDuplicates}\u0000${sortOrder}\u0000${sender}\u0000${dateRange}\u0000${tag}\u0000${[...hiddenIds].sort().join("\u0001")}`;
   const [paging, setPaging] = useState({ key: filterKey, count: PAGE_SIZE });
   const visibleCount = paging.key === filterKey ? paging.count : PAGE_SIZE;
 
@@ -88,6 +89,21 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
   // (completely hidden for 1-sender self-chats).
   const showSenderFilter = senders.length >= 2;
 
+  // Tag filter: auto-hiding — shown only when at least one non-hidden link has tags
+  const tagsWithCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const link of baseLinks) {
+      if (link.tags?.length) {
+        for (const t of link.tags) {
+          map.set(t, (map.get(t) ?? 0) + 1);
+        }
+      }
+    }
+    return [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, [baseLinks]);
+
+  const showTagFilter = tagsWithCounts.length > 0;
+
   const counts = useMemo(() => {
     const map = new Map<LinkCategory, number>();
     for (const link of baseLinks) {
@@ -101,19 +117,21 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     const list = baseLinks.filter((link) => {
       if (category !== "All" && link.category !== category) return false;
       if (showSenderFilter && sender !== "All" && link.sender !== sender) return false;
+      if (showTagFilter && tag !== "All" && !link.tags?.includes(tag)) return false;
       if (q === "") return true;
       return (
         link.url.toLowerCase().includes(q) ||
         link.note.toLowerCase().includes(q) ||
         link.sender.toLowerCase().includes(q) ||
-        link.category.toLowerCase().includes(q)
+        link.category.toLowerCase().includes(q) ||
+        link.tags?.some((t) => t.toLowerCase().includes(q))
       );
     });
     // WhatsApp exports are chronological (oldest → newest).
     // Newest First: reverse so recent links appear at top.
     // Oldest First: preserve export order.
     return sortOrder === "newest" ? [...list].reverse() : list;
-  }, [baseLinks, category, query, sortOrder, sender, showSenderFilter]);
+  }, [baseLinks, category, query, sortOrder, sender, showSenderFilter, tag, showTagFilter]);
 
   const visible = filtered.slice(0, visibleCount);
   const remaining = filtered.length - visible.length;
@@ -121,7 +139,8 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     query.trim() !== "" ||
     category !== "All" ||
     (showSenderFilter && sender !== "All") ||
-    dateRange !== "all";
+    dateRange !== "all" ||
+    (showTagFilter && tag !== "All");
   const showSourceFile = result.sourceFiles.length > 1;
 
   const hideLink = (link: ExtractedLink) => {
@@ -183,6 +202,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     setCategory("All");
     setSender("All");
     setDateRange("all");
+    setTag("All");
   };
 
   const openAddFilesPicker = () => {
@@ -334,6 +354,19 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
             <option value="All">All Senders</option>
             {senders.map((s) => (
               <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+        )}
+        {showTagFilter && (
+          <select
+            value={tag}
+            onChange={(event) => setTag(event.target.value)}
+            aria-label="Filter by tag"
+            className={`${INPUT_BASE} py-2 px-3 text-sm text-ink`}
+          >
+            <option value="All">All Tags</option>
+            {tagsWithCounts.map(([t, count]) => (
+              <option key={t} value={t}>#{t} ({count})</option>
             ))}
           </select>
         )}
