@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
-import { Download, FileDown, Link2, Plus, Search, X, ArrowUpDown, FileText } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Download, Link2, Plus, Search, X, ArrowUpDown } from "lucide-react";
 import type { ExtractedLink, LinkCategory, ParseResult } from "../types/chat";
 import { matchesDateRange, type DateRangeOption } from "../core/dateFilter";
 import { exportBookmarks } from "../core/exporters/exportBookmarks";
 import { exportCsv } from "../core/exporters/exportCsv";
 import { exportMarkdown } from "../core/exporters/exportMarkdown";
+import { exportText } from "../core/exporters/exportText";
 import { SAMPLE_CHAT_NAME } from "../core/sampleChat";
 import { copyText } from "../core/clipboard";
 import { downloadTextFile } from "../core/download";
@@ -46,6 +47,9 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
   const [customEnd, setCustomEnd] = useState("");
   const [tag, setTag] = useState<string>("All");
   const [fileInputRef, setFileInputRef] = useState<HTMLInputElement | null>(null);
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const downloadMenuRef = useRef<HTMLDivElement>(null);
+  const downloadButtonRef = useRef<HTMLButtonElement>(null);
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
   // Hiding is scoped to the result object it was recorded against, so a newly
   // loaded/merged result starts with an empty hidden set without an effect.
@@ -59,6 +63,29 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
   const filterKey = `${query}\u0000${category}\u0000${includeDuplicates}\u0000${sortOrder}\u0000${sender}\u0000${dateRange}\u0000${customStart}\u0000${customEnd}\u0000${tag}\u0000${[...hiddenIds].sort().join("\u0001")}`;
   const [paging, setPaging] = useState({ key: filterKey, count: PAGE_SIZE });
   const visibleCount = paging.key === filterKey ? paging.count : PAGE_SIZE;
+
+  // Close the Download menu on outside click or Escape (returning focus to
+  // the Download button) while it is open.
+  useEffect(() => {
+    if (!downloadOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (downloadMenuRef.current && !downloadMenuRef.current.contains(event.target as Node)) {
+        setDownloadOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setDownloadOpen(false);
+        downloadButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [downloadOpen]);
 
   // Hide "Add Chat" when viewing the built-in Sample Chat so users cannot
   // accidentally merge their real chat into demo data.
@@ -189,12 +216,20 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     setHiddenState({ result, ids: EMPTY_HIDDEN });
   };
 
+  const handleExportText = () => {
+    setDownloadOpen(false);
+    downloadTextFile("tracedrop-links.txt", exportText(filtered), "text/plain;charset=utf-8");
+    onToast(`Exported plain text · ${filtered.length} links`);
+  };
+
   const handleExportCsv = () => {
+    setDownloadOpen(false);
     downloadTextFile("tracedrop-links.csv", exportCsv(filtered), "text/csv;charset=utf-8");
     onToast(`Exported CSV · ${filtered.length} links`);
   };
 
   const handleExportBookmarks = () => {
+    setDownloadOpen(false);
     downloadTextFile(
       "tracedrop-bookmarks.html",
       exportBookmarks(filtered),
@@ -204,9 +239,17 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
   };
 
   const handleExportMarkdown = () => {
+    setDownloadOpen(false);
     downloadTextFile("tracedrop-links.md", exportMarkdown(filtered), "text/markdown;charset=utf-8");
     onToast(`Exported Markdown · ${filtered.length} links`);
   };
+
+  const downloadOptions = [
+    { label: "Plain Text (.txt)", subtitle: "Opens on any phone or PC", onSelect: handleExportText },
+    { label: "Spreadsheet (.csv)", subtitle: "Excel & Google Sheets", onSelect: handleExportCsv },
+    { label: "Browser Bookmarks (.html)", subtitle: "Import to Chrome, Edge, Firefox", onSelect: handleExportBookmarks },
+    { label: "Markdown (.md)", subtitle: "Notion, Obsidian & GitHub", onSelect: handleExportMarkdown },
+  ];
 
   const handleCopyAll = async () => {
     const ok = await copyText(filtered.map((l) => l.url).join("\n"));
@@ -287,33 +330,46 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
             aria-label="Choose one or more WhatsApp (.txt, .zip) or Telegram (.json, .html) exports to merge"
             onChange={handleAddFilesChange}
           />
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            disabled={filtered.length === 0}
-            className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs`}
-          >
-            <Download aria-hidden="true" className="h-3.5 w-3.5" />
-            Download CSV
-          </button>
-          <button
-            type="button"
-            onClick={handleExportBookmarks}
-            disabled={filtered.length === 0}
-            className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs`}
-          >
-            <FileDown aria-hidden="true" className="h-3.5 w-3.5" />
-            Save Bookmarks
-          </button>
-          <button
-            type="button"
-            onClick={handleExportMarkdown}
-            disabled={filtered.length === 0}
-            className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs`}
-          >
-            <FileText aria-hidden="true" className="h-3.5 w-3.5" />
-            Save Markdown
-          </button>
+          <div ref={downloadMenuRef} className="relative">
+            <button
+              ref={downloadButtonRef}
+              type="button"
+              onClick={() => setDownloadOpen((open) => !open)}
+              disabled={filtered.length === 0}
+              aria-expanded={downloadOpen}
+              aria-haspopup="menu"
+              aria-controls="download-menu"
+              className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs`}
+            >
+              <Download aria-hidden="true" className="h-3.5 w-3.5" />
+              Download
+              <ChevronDown
+                aria-hidden="true"
+                className={`h-3.5 w-3.5 transition-transform ${downloadOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+            {downloadOpen && (
+              <div
+                id="download-menu"
+                role="menu"
+                aria-label="Download links"
+                className={`${CARD} absolute left-0 sm:left-auto sm:right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] p-1.5`}
+              >
+                {downloadOptions.map((option) => (
+                  <button
+                    key={option.label}
+                    type="button"
+                    role="menuitem"
+                    onClick={option.onSelect}
+                    className="flex w-full min-w-0 flex-col items-start gap-0.5 rounded-lg px-3 py-2 text-left transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+                  >
+                    <span className="w-full truncate text-sm font-bold text-ink">{option.label}</span>
+                    <span className="w-full truncate text-xs text-muted">{option.subtitle}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={handleCopyAll}

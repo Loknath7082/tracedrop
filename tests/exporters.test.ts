@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { exportCsv } from "../src/core/exporters/exportCsv";
 import { escapeHtml, exportBookmarks } from "../src/core/exporters/exportBookmarks";
 import { exportMarkdown } from "../src/core/exporters/exportMarkdown";
+import { exportText } from "../src/core/exporters/exportText";
 import type { ExtractedLink } from "../src/types/chat";
 
 function makeLink(overrides: Partial<ExtractedLink>): ExtractedLink {
@@ -181,5 +182,91 @@ describe("exportBookmarks — M9: category subfolders, empty omission, HTML esca
     // The escapeHtml function is applied to category name
     // If a category had special chars (not in current set), they'd be escaped
     expect(escapeHtml("<script>")).toBe("&lt;script&gt;");
+  });
+});
+
+describe("exportText — plain-text .txt export (M12)", () => {
+  it("groups links by category in deterministic order, preserving input order within a category", () => {
+    const txt = exportText([
+      makeLink({ url: "https://github.com/user/repo", category: "GitHub", note: "repo" }),
+      makeLink({ url: "https://www.youtube.com/watch?v=abc", category: "YouTube", note: "video" }),
+      makeLink({ url: "https://www.youtube.com/watch?v=xyz", category: "YouTube", note: "second video" }),
+      makeLink({ url: "https://example.com/", category: "Other", note: "misc" }),
+    ]);
+    const youtubePos = txt.indexOf("\nYouTube\n");
+    const githubPos = txt.indexOf("\nGitHub\n");
+    const otherPos = txt.indexOf("\nOther\n");
+    expect(youtubePos).toBeGreaterThan(-1);
+    expect(youtubePos).toBeLessThan(githubPos);
+    expect(githubPos).toBeLessThan(otherPos);
+    // Input order preserved within the YouTube category.
+    expect(txt.indexOf("watch?v=abc")).toBeLessThan(txt.indexOf("watch?v=xyz"));
+    expect(txt.indexOf("watch?v=xyz")).toBeLessThan(githubPos);
+  });
+
+  it("omits empty categories entirely", () => {
+    const txt = exportText([
+      makeLink({ url: "https://www.youtube.com/watch?v=abc", category: "YouTube", note: "video" }),
+      makeLink({ url: "https://example.com/", category: "Other", note: "misc" }),
+    ]);
+    expect(txt).toContain("\nYouTube\n");
+    expect(txt).toContain("\nOther\n");
+    for (const empty of ["Instagram", "GitHub", "LinkedIn", "Facebook", "Shopping", "Docs & Work", "Learning & Reading"]) {
+      expect(txt).not.toContain(`\n${empty}\n`);
+    }
+    // "X" as a standalone category heading (the word also appears inside URLs, so check line-exact).
+    expect(txt.split("\n")).not.toContain("X");
+  });
+
+  it("shows each clean URL on its own line with optional note, sender, and timestamp", () => {
+    const txt = exportText([
+      makeLink({
+        url: "https://www.youtube.com/watch?v=abc",
+        note: "great talk",
+        sender: "Maya",
+        timestamp: "01/12/2026, 10:00",
+      }),
+    ]);
+    const lines = txt.split("\n");
+    expect(lines).toContain("https://www.youtube.com/watch?v=abc");
+    expect(lines).toContain("  Note: great talk");
+    expect(lines).toContain("  From: Maya · 01/12/2026, 10:00");
+    expect(txt.endsWith("\n")).toBe(true);
+  });
+
+  it("omits the note and From lines when note, sender, and timestamp are empty", () => {
+    const txt = exportText([
+      makeLink({ url: "https://example.com/", note: "", sender: "", timestamp: "" }),
+    ]);
+    expect(txt).toContain("https://example.com/");
+    expect(txt).not.toContain("Note:");
+    expect(txt).not.toContain("From:");
+  });
+
+  it("produces clean plain text with no Markdown or HTML syntax (and collapses newlines in notes)", () => {
+    const txt = exportText([
+      makeLink({
+        url: "https://example.com/page",
+        category: "Docs & Work",
+        note: "see the docs\nfor details",
+        sender: "Maya",
+      }),
+    ]);
+    expect(txt.startsWith("TraceDrop Exported Links\n")).toBe(true);
+    expect(txt).toContain("  Note: see the docs for details");
+    // No generated Markdown link/heading/bullet syntax.
+    expect(txt).not.toContain("# ");
+    expect(txt).not.toContain("](");
+    expect(txt).not.toContain("- [");
+    // No HTML tags or entities.
+    expect(txt).not.toContain("<");
+    expect(txt).not.toContain(">");
+    expect(txt).not.toContain("&lt;");
+    expect(txt).not.toContain("&amp;");
+    expect(txt).not.toContain("&quot;");
+  });
+
+  it("handles empty input", () => {
+    expect(exportText([])).toBe("TraceDrop Exported Links\n\nNo links exported.\n");
   });
 });
