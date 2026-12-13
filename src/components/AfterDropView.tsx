@@ -4,6 +4,7 @@ import type { ExtractedLink, LinkCategory, ParseResult } from "../types/chat";
 import { matchesDateRange, type DateRangeOption } from "../core/dateFilter";
 import { exportBookmarks } from "../core/exporters/exportBookmarks";
 import { exportCsv } from "../core/exporters/exportCsv";
+import { exportHtmlPage } from "../core/exporters/exportHtmlPage";
 import { exportMarkdown } from "../core/exporters/exportMarkdown";
 import { exportText } from "../core/exporters/exportText";
 import { SAMPLE_CHAT_NAME } from "../core/sampleChat";
@@ -143,14 +144,6 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     return tagsWithCounts.some(([t]) => t === tag) ? tag : "All";
   }, [tag, tagsWithCounts]);
 
-  const counts = useMemo(() => {
-    const map = new Map<LinkCategory, number>();
-    for (const link of baseLinks) {
-      map.set(link.category, (map.get(link.category) ?? 0) + 1);
-    }
-    return map;
-  }, [baseLinks]);
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = baseLinks.filter((link) => {
@@ -171,6 +164,14 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     // Oldest First: preserve export order.
     return sortOrder === "newest" ? [...list].reverse() : list;
   }, [baseLinks, category, query, sortOrder, sender, showSenderFilter, effectiveTag, showTagFilter]);
+
+  const counts = useMemo(() => {
+    const map = new Map<LinkCategory, number>();
+    for (const link of filtered) {
+      map.set(link.category, (map.get(link.category) ?? 0) + 1);
+    }
+    return map;
+  }, [filtered]);
 
   const visible = filtered.slice(0, visibleCount);
   const remaining = filtered.length - visible.length;
@@ -244,10 +245,17 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     onToast(`Exported Markdown · ${filtered.length} links`);
   };
 
+  const handleExportHtmlPage = () => {
+    setDownloadOpen(false);
+    downloadTextFile("tracedrop-links.html", exportHtmlPage(filtered), "text/html;charset=utf-8");
+    onToast(`Exported clickable page · ${filtered.length} links`);
+  };
+
   const downloadOptions = [
-    { label: "Plain Text (.txt)", subtitle: "Opens on any phone or PC", onSelect: handleExportText },
+    { label: "Clickable Page (.html)", subtitle: "Tap to open links in any browser", onSelect: handleExportHtmlPage },
     { label: "Spreadsheet (.csv)", subtitle: "Excel & Google Sheets", onSelect: handleExportCsv },
     { label: "Browser Bookmarks (.html)", subtitle: "Import to Chrome, Edge, Firefox", onSelect: handleExportBookmarks },
+    { label: "Plain Text (.txt)", subtitle: "Opens on any phone or PC", onSelect: handleExportText },
     { label: "Markdown (.md)", subtitle: "Notion, Obsidian & GitHub", onSelect: handleExportMarkdown },
   ];
 

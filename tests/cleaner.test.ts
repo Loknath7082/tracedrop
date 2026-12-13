@@ -154,3 +154,52 @@ describe("urlCleaner — M9: removedTrackers array", () => {
     expect(cleaned?.removedTrackers).toEqual([]);
   });
 });
+
+describe("urlCleaner — M15: Instagram randomized tracker stripping", () => {
+  it("strips ALL query params for /reel/ URLs and records each param name", () => {
+    const cleaned = cleanUrl("https://www.instagram.com/reel/CODE123/?avpt=xyz&fqnt=abc&lqvp=def");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://www.instagram.com/reel/CODE123/");
+    expect(cleaned?.removedTrackers).toEqual(expect.arrayContaining(["avpt", "fqnt", "lqvp"]));
+    expect(cleaned?.trackersStripped).toBe(3);
+  });
+
+  it("strips ALL query params for /p/ URLs including igsh", () => {
+    const cleaned = cleanUrl("https://www.instagram.com/p/CODE123/?igsh=abc&hvrq=def&evlk=ghi");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://www.instagram.com/p/CODE123/");
+    expect(cleaned?.removedTrackers).toEqual(expect.arrayContaining(["igsh", "hvrq", "evlk"]));
+    expect(cleaned?.trackersStripped).toBe(3);
+  });
+
+  it("strips ALL query params for /tv/ URLs with randomized 4-letter params", () => {
+    const cleaned = cleanUrl("https://www.instagram.com/tv/CODE123/?knvt=1&avpt=2&fqnt=3&lqvp=4&hvrq=5&evlk=6");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://www.instagram.com/tv/CODE123/");
+    expect(cleaned?.removedTrackers).toEqual(expect.arrayContaining(["knvt", "avpt", "fqnt", "lqvp", "hvrq", "evlk"]));
+    expect(cleaned?.trackersStripped).toBe(6);
+  });
+
+  it("does NOT strip extra params for non-Instagram URLs (only global denylist applies)", () => {
+    const cleaned = cleanUrl("https://example.com/page?avpt=xyz&fqnt=abc");
+    expect(cleaned).not.toBeNull();
+    // avpt and fqnt are not in global denylist, so they remain
+    expect(cleaned?.url).toBe("https://example.com/page?avpt=xyz&fqnt=abc");
+    expect(cleaned?.removedTrackers).toEqual([]);
+  });
+
+  it("does NOT strip extra params for Instagram profile URLs (not /p/, /reel/, /tv/)", () => {
+    const cleaned = cleanUrl("https://www.instagram.com/username/?avpt=xyz");
+    expect(cleaned).not.toBeNull();
+    // Profile URLs don't match /p/, /reel/, /tv/ so extra params remain
+    expect(cleaned?.url).toBe("https://www.instagram.com/username/?avpt=xyz");
+    expect(cleaned?.removedTrackers).toEqual([]);
+  });
+
+  it("still strips global tracking params (utm_, igsh, etc.) from Instagram /reel/ URLs", () => {
+    const cleaned = cleanUrl("https://www.instagram.com/reel/CODE123/?igsh=abc&utm_source=ig&avpt=xyz");
+    expect(cleaned).not.toBeNull();
+    expect(cleaned?.url).toBe("https://www.instagram.com/reel/CODE123/");
+    expect(cleaned?.removedTrackers).toEqual(expect.arrayContaining(["igsh", "utm_source", "avpt"]));
+  });
+});

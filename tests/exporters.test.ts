@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { exportCsv } from "../src/core/exporters/exportCsv";
 import { escapeHtml, exportBookmarks } from "../src/core/exporters/exportBookmarks";
+import { exportHtmlPage } from "../src/core/exporters/exportHtmlPage";
 import { exportMarkdown } from "../src/core/exporters/exportMarkdown";
 import { exportText } from "../src/core/exporters/exportText";
-import type { ExtractedLink } from "../src/types/chat";
+import type { ExtractedLink, LinkCategory } from "../src/types/chat";
 
 function makeLink(overrides: Partial<ExtractedLink>): ExtractedLink {
   return {
@@ -268,5 +269,143 @@ describe("exportText — plain-text .txt export (M12)", () => {
 
   it("handles empty input", () => {
     expect(exportText([])).toBe("TraceDrop Exported Links\n\nNo links exported.\n");
+  });
+});
+
+describe("exportHtmlPage — M15: self-contained offline HTML page export", () => {
+  it("produces a valid HTML5 document with title", () => {
+    const html = exportHtmlPage([makeLink({ url: "https://example.com/", category: "Other", note: "test" })]);
+    expect(html).toContain("<!DOCTYPE html>");
+    expect(html).toContain("<html lang=\"en\">");
+    expect(html).toContain("<title>TraceDrop Exported Links</title>");
+    expect(html).toContain("</html>");
+  });
+
+  it("groups links by category in CATEGORY_ORDER order, omitting empty categories", () => {
+    const links = [
+      makeLink({ url: "https://github.com/user/repo", category: "GitHub", note: "repo" }),
+      makeLink({ url: "https://www.youtube.com/watch?v=abc", category: "YouTube", note: "video" }),
+      makeLink({ url: "https://example.com/", category: "Other", note: "misc" }),
+    ];
+    const html = exportHtmlPage(links);
+    const youtubePos = html.indexOf("<h2");
+    const githubPos = html.indexOf("GitHub");
+    const otherPos = html.indexOf("Other");
+    // YouTube appears before GitHub, GitHub before Other
+    expect(youtubePos).toBeLessThan(githubPos);
+    expect(githubPos).toBeLessThan(otherPos);
+    // Empty categories should not appear
+    expect(html).not.toContain("Instagram");
+    expect(html).not.toContain("X");
+    expect(html).not.toContain("LinkedIn");
+    expect(html).not.toContain("Facebook");
+    expect(html).not.toContain("Shopping");
+    expect(html).not.toContain("Docs & Work");
+    expect(html).not.toContain("Learning & Reading");
+  });
+
+  it("renders each link as a clickable <a> card with domain, URL, sender, timestamp, and note", () => {
+    const links = [
+      makeLink({
+        url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        category: "YouTube",
+        note: "great talk",
+        sender: "Maya",
+        timestamp: "01/12/2026, 10:00",
+      }),
+    ];
+    const html = exportHtmlPage(links);
+    expect(html).toContain('<a class="card" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener noreferrer">');
+    expect(html).toContain('<span class="domain">youtube.com</span>');
+    expect(html).toContain('<p class="url">https://www.youtube.com/watch?v=dQw4w9WgXcQ</p>');
+    expect(html).toContain('<p class="note">great talk</p>');
+    expect(html).toContain('<span class="sender">Maya</span>');
+    expect(html).toContain('<span class="timestamp">01/12/2026, 10:00</span>');
+  });
+
+  it("HTML-escapes all text and attributes (XSS protection)", () => {
+    const links = [
+      makeLink({
+        url: 'https://evil.example/?q="><script>alert(1)</script>&amp;\'',
+        note: "<script>\"&'</script>",
+        sender: "<b>Evil</b>",
+        timestamp: "<i>now</i>",
+      }),
+    ];
+    const html = exportHtmlPage(links);
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("&quot;");
+    expect(html).toContain("&#39;");
+    expect(html).toContain("&amp;");
+    expect(html).toContain('href="https://evil.example/?q=&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;&amp;amp;&#39;"');
+  });
+
+  it("rejects non-http(s) protocol URLs by using safe fallback href (href safety)", () => {
+    const links = [
+      makeLink({ url: "javascript:alert(1)", category: "Other", note: "evil", sender: "Maya", timestamp: "01/12/2026, 10:00" }),
+    ];
+    const html = exportHtmlPage(links);
+    // Invalid protocol URLs get href="#" for safety, but the original URL is shown in the card text
+    expect(html).toContain('href="#"');
+    expect(html).toContain('<p class="url">javascript:alert(1)</p>');
+    expect(html).toContain('<span class="domain">invalid-url</span>');
+  });
+
+  it("omits note, sender, timestamp lines when empty", () => {
+    const links = [
+      makeLink({ url: "https://example.com/", category: "Other", note: "", sender: "", timestamp: "" }),
+    ];
+    const html = exportHtmlPage(links);
+    expect(html).not.toContain('<p class="note">');
+    expect(html).not.toContain('<p class="meta">');
+  });
+
+  it("handles empty input", () => {
+    const html = exportHtmlPage([]);
+    expect(html).toContain("No links exported.");
+  });
+
+  it("includes responsive CSS with prefers-color-scheme for light/dark", () => {
+    const html = exportHtmlPage([makeLink({})]);
+    expect(html).toContain("prefers-color-scheme: dark");
+    expect(html).toContain("--canvas:");
+    expect(html).toContain("--card:");
+  });
+});
+
+describe("exportCsv — M15: category-sorted rows", () => {
+  it("sorts rows by LINK_CATEGORIES order while preserving relative order within category", () => {
+    const links = [
+      makeLink({ url: "https://github.com/user/repo", category: "GitHub", note: "repo1" }),
+      makeLink({ url: "https://www.youtube.com/watch?v=abc", category: "YouTube", note: "video1" }),
+      makeLink({ url: "https://www.youtube.com/watch?v=xyz", category: "YouTube", note: "video2" }),
+      makeLink({ url: "https://example.com/", category: "Other", note: "misc" }),
+    ];
+    const csv = exportCsv(links);
+    const rows = csv.split("\r\n").slice(1, -1); // skip header and trailing empty
+    const categories = rows.map((r) => {
+      const parts = r.split(",");
+      return (parts[1] ?? "").replace(/"/g, "");
+    });
+    // YouTube (first in LINK_CATEGORIES) then GitHub then Other
+    expect(categories[0]).toBe("YouTube");
+    expect(categories[1]).toBe("YouTube");
+    expect(categories[2]).toBe("GitHub");
+    expect(categories[3]).toBe("Other");
+    // Within YouTube, input order preserved
+    expect(rows[0]).toContain("video1");
+    expect(rows[1]).toContain("video2");
+  });
+
+  it("places uncategorized/unknown categories at the end", () => {
+    const links = [
+      makeLink({ url: "https://example.com/", category: "Other", note: "misc" }),
+      makeLink({ url: "https://unknown.com/", category: "Other" satisfies LinkCategory, note: "unknown" }), // not in LINK_CATEGORIES
+    ];
+    const csv = exportCsv(links);
+    const rows = csv.split("\r\n").slice(1, -1);
+    expect(rows[0]).toContain("misc");
+    expect(rows[1]).toContain("unknown");
   });
 });

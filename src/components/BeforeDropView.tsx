@@ -241,14 +241,13 @@ export default function BeforeDropView({
               <p className="font-medium text-ink">WhatsApp — Android</p>
               <ol className="mt-1 list-decimal space-y-1 pl-5">
                 <li>Open the chat → ⋮ menu → More → Export chat.</li>
+                <li>Choose <strong>Without Media</strong> — WhatsApp saves a <span className="font-mono text-xs">.txt</span> file (a <span className="font-mono text-xs">.zip</span> is also accepted).</li>
                 <li>
-                  Choose Without Media — WhatsApp saves a <span className="font-mono text-xs">.txt</span>{" "}
-                  file (a <span className="font-mono text-xs">.zip</span> is also accepted).
+                  <strong>Installed App (Fastest):</strong> Tap <strong>TraceDrop</strong> directly in the Android Share menu.
                 </li>
                 <li>
-                  Drop that file above — everything is parsed in your browser. If TraceDrop is
-                  installed as an app, share the exported chat directly to TraceDrop from the
-                  Android Share menu (or save to Drive/Files and upload).
+                  <strong>Website only:</strong> Tap <strong>Save to Drive</strong> (or <strong>Files</strong>) → return here →
+                  <strong>Choose File(s)</strong> → pick the <span className="font-mono text-xs">.zip</span> from Drive / Recent.
                 </li>
               </ol>
             </div>

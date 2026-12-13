@@ -158,6 +158,26 @@ function stripTrackingParams(u: URL, removedTrackers: Set<string>): number {
 }
 
 /**
+ * Strip ALL query parameters for Instagram /reel/, /p/, /tv/ URLs.
+ * Covers igsh and randomized 4-letter params (avpt, fqnt, lqvp, hvrq, evlk, knvt, etc.).
+ */
+function stripInstagramParams(u: URL, removedTrackers: Set<string>): number {
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  if (host !== "instagram.com" && !host.endsWith(".instagram.com")) return 0;
+  const path = u.pathname;
+  if (!/^\/(p|reel|tv)\//.test(path)) return 0;
+
+  let removed = 0;
+  for (const key of [...u.searchParams.keys()]) {
+    u.searchParams.delete(key);
+    removedTrackers.add(key.toLowerCase());
+    removed += 1;
+  }
+  if (u.searchParams.toString() === "") u.search = "";
+  return removed;
+}
+
+/**
  * Strip X / Twitter share params `s` and `t`.
  * Scoped to X hosts so YouTube's functional `t=` timestamp is never touched.
  */
@@ -220,7 +240,8 @@ export function cleanUrl(raw: string): CleanedUrl | null {
   const trackersStripped =
     stripTrackingParams(u, removedTrackers) +
     (isXHost(host) ? stripXShareParams(u, removedTrackers) : 0) +
-    (isAmazonHost(host) ? stripAmazonRefSegments(u, removedTrackers) : 0);
+    (isAmazonHost(host) ? stripAmazonRefSegments(u, removedTrackers) : 0) +
+    stripInstagramParams(u, removedTrackers);
   return {
     url: u.toString(),
     canonicalKey: canonicalKeyFor(u),

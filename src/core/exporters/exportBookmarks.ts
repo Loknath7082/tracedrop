@@ -14,7 +14,7 @@ export function escapeHtml(value: string): string {
 }
 
 /** Deterministic category order for bookmarks subfolders. */
-const CATEGORY_ORDER: readonly LinkCategory[] = [
+export const CATEGORY_ORDER: readonly LinkCategory[] = [
   "YouTube",
   "Instagram",
   "GitHub",
