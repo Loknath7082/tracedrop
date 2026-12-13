@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
-import { AlertTriangle, ChevronDown, CloudUpload, ClipboardPaste, FileText, Link2, Loader2, Upload } from "lucide-react";
+import { AlertTriangle, ChevronDown, CloudUpload, ClipboardPaste, FileText, Link2, Loader2, Upload, X } from "lucide-react";
 import { SAMPLE_CHAT_TEXT } from "../core/sampleChat";
 import { CARD, FOCUS_RING, PRIMARY_BUTTON, SECONDARY_BUTTON, INPUT_BASE, SEGMENTED_TAB_ACTIVE, SEGMENTED_TAB_INACTIVE } from "./classes";
 
@@ -7,6 +7,7 @@ interface BeforeDropViewProps {
   onParseFiles: (files: File[]) => void;
   onParseText: (text: string, sourceName?: string) => void;
   onTrySample: () => void;
+  onClearError: () => void;
   isParsing: boolean;
   error: string | null;
 }
@@ -25,6 +26,7 @@ export default function BeforeDropView({
   onParseFiles,
   onParseText,
   onTrySample,
+  onClearError,
   isParsing,
   error,
 }: BeforeDropViewProps) {
@@ -43,12 +45,16 @@ export default function BeforeDropView({
       return;
     }
     setPasteError(null);
+    onClearError();
     onParseText(text, "Pasted text");
   };
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
-    if (files.length > 0) onParseFiles(files);
+    if (files.length > 0) {
+      onClearError();
+      onParseFiles(files);
+    }
     event.target.value = "";
   };
 
@@ -56,7 +62,10 @@ export default function BeforeDropView({
     event.preventDefault();
     setIsDragging(false);
     const files = Array.from(event.dataTransfer.files ?? []);
-    if (files.length > 0) onParseFiles(files);
+    if (files.length > 0) {
+      onClearError();
+      onParseFiles(files);
+    }
   };
 
   const tabButton = (id: Tab, label: string, icon: React.ReactNode) => {
@@ -96,6 +105,24 @@ export default function BeforeDropView({
           {TABS.map((t) => tabButton(t.id, t.label, t.icon))}
         </div>
       </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="mt-4 flex items-start gap-2 border border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300 px-3 py-2 text-sm rounded-lg"
+        >
+          <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+          <span className="break-words flex-1">{error}</span>
+          <button
+            type="button"
+            onClick={onClearError}
+            aria-label="Dismiss error"
+            className="shrink-0 p-0.5 hover:bg-red-500/20 rounded transition-colors"
+          >
+            <X aria-hidden="true" className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {tab === "file" ? (
         <div className={`${CARD} mt-4 p-4 sm:p-6`}>
@@ -197,15 +224,6 @@ export default function BeforeDropView({
         <div className="mt-4 flex items-center justify-center gap-2 text-sm text-secondary" role="status">
           <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
           Parsing locally — zero uploads…
-        </div>
-      )}
-      {error && (
-        <div
-          role="alert"
-          className="mt-4 flex items-start gap-2 border border-strong bg-subtle px-3 py-2 text-sm text-secondary rounded-lg"
-        >
-          <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-          <span className="break-words">{error}</span>
         </div>
       )}
 

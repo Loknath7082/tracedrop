@@ -5,6 +5,7 @@ export interface UseChatParser {
   parseText: (text: string, sourceName?: string) => void;
   addFiles: (files: File[]) => void;
   reset: () => void;
+  clearError: () => void;
   isParsing: boolean;
   result: ParseResult | null;
   error: string | null;
@@ -22,9 +23,15 @@ interface PendingRequest {
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const SUPPORTED_EXTS = new Set([".txt", ".zip", ".json", ".html"]);
 
-function isValidChatFile(file: File): boolean {
+function validateChatFile(file: File): { valid: boolean; error: string | null } {
   const ext = file.name.toLowerCase().slice(file.name.lastIndexOf("."));
-  return SUPPORTED_EXTS.has(ext) && file.size <= MAX_FILE_BYTES;
+  if (file.size > MAX_FILE_BYTES) {
+    return { valid: false, error: "File is too large (max 50 MB). Export without media in WhatsApp or Telegram." };
+  }
+  if (!SUPPORTED_EXTS.has(ext)) {
+    return { valid: false, error: "Unsupported file type. Use WhatsApp (.txt, .zip) or Telegram (.json, .html)." };
+  }
+  return { valid: true, error: null };
 }
 
 /**
@@ -134,10 +141,12 @@ export function useChatParser(): UseChatParser {
 
   const addFiles = useCallback(
     (files: File[]) => {
-      const invalid = files.some((f) => !isValidChatFile(f));
-      if (invalid) {
-        setError("No valid WhatsApp (.txt, .zip) or Telegram (.json, .html) chat file found. Tip: Choose \"Without media\" when exporting from WhatsApp.");
-        return;
+      for (const f of files) {
+        const validation = validateChatFile(f);
+        if (!validation.valid) {
+          setError(validation.error);
+          return;
+        }
       }
       const newFiles = [...currentSourcesRef.current, ...files];
       currentSourcesRef.current = newFiles;
@@ -146,6 +155,10 @@ export function useChatParser(): UseChatParser {
     },
     [send],
   );
+
+  const clearError = useCallback(() => {
+    setError(null);
+  }, []);
 
   const reset = useCallback(() => {
     currentSourcesRef.current = [];
@@ -157,5 +170,5 @@ export function useChatParser(): UseChatParser {
     setIsParsing(false);
   }, []);
 
-  return { parseText, addFiles, reset, isParsing, result, error };
+  return { parseText, addFiles, reset, clearError, isParsing, result, error };
 }

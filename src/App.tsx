@@ -16,7 +16,7 @@ interface ToastState {
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
-  const { parseText, addFiles, reset, isParsing, result, error } = useChatParser();
+  const { parseText, addFiles, reset, clearError, isParsing, result, error } = useChatParser();
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -110,6 +110,7 @@ export default function App() {
             onParseFiles={addFiles}
             onParseText={parseText}
             onTrySample={handleTrySample}
+            onClearError={clearError}
             isParsing={isParsing}
             error={error}
           />
