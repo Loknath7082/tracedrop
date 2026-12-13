@@ -245,7 +245,11 @@ export default function BeforeDropView({
                   Choose Without Media — WhatsApp saves a <span className="font-mono text-xs">.txt</span>{" "}
                   file (a <span className="font-mono text-xs">.zip</span> is also accepted).
                 </li>
-                <li>Drop that file above — everything is parsed in your browser.</li>
+                <li>
+                  Drop that file above — everything is parsed in your browser. If TraceDrop is
+                  installed as an app, share the exported chat directly to TraceDrop from the
+                  Android Share menu (or save to Drive/Files and upload).
+                </li>
               </ol>
             </div>
             <div>

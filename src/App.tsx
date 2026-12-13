@@ -27,6 +27,45 @@ export default function App() {
     [],
   );
 
+  useEffect(() => {
+    if (!window.location.search.includes("shared=1")) return;
+    window.history.replaceState({}, "", "/");
+    void (async () => {
+      try {
+        const cache = await caches.open("tracedrop-share-v1");
+        const metaResponse = await cache.match(
+          new URL("/_shared/meta.json", window.location.origin).toString(),
+        );
+        if (!metaResponse) {
+          await caches.delete("tracedrop-share-v1");
+          return;
+        }
+        const meta: unknown = await metaResponse.json();
+        const entries: Array<{ name?: unknown; type?: unknown }> = Array.isArray(meta)
+          ? (meta as Array<{ name?: unknown; type?: unknown }>)
+          : ((meta as { files?: Array<{ name?: unknown; type?: unknown }> }).files ?? []);
+        const files: File[] = [];
+        for (let i = 0; i < entries.length; i += 1) {
+          const entry = entries[i];
+          const fileResponse = await cache.match(
+            new URL(`/_shared/file-${i}`, window.location.origin).toString(),
+          );
+          if (!fileResponse || !entry) continue;
+          const blob = await fileResponse.blob();
+          const name =
+            typeof entry.name === "string" && entry.name ? entry.name : `shared-chat-${i}.txt`;
+          const type =
+            typeof entry.type === "string" && entry.type ? entry.type : blob.type || "text/plain";
+          files.push(new File([blob], name, { type }));
+        }
+        await caches.delete("tracedrop-share-v1");
+        if (files.length > 0) addFiles(files);
+      } catch {
+        await caches.delete("tracedrop-share-v1").catch(() => false);
+      }
+    })();
+  }, [addFiles]);
+
   const showToast = useCallback((message: string, action?: ToastAction) => {
     setToast(action ? { message, action } : { message });
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
