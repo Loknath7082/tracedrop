@@ -1,5 +1,5 @@
 import { Copy, ExternalLink, Check, X, Eye } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { ExtractedLink } from "../types/chat";
 import { getDomain } from "../core/cleaner/urlCleaner";
 import PlatformIcon from "./PlatformIcon";
@@ -46,10 +46,12 @@ function TrackerBadge({ count, removedTrackers }: TrackerBadgeProps) {
 }
 
 /**
- * 2-second scannable link rows:
- * - Top line: bold domain + quiet inline metadata (tracker count in Burnt Amber)
- * - Second line: clean URL (truncate/overflow-wrap) + note if present
- * - Right actions: Copy (switches to "Copied!" for 1.5s), Open, and a quiet Hide ×
+ * 2-second scannable link rows, stacked in full-width rows so metadata never
+ * squeezes between the domain and the action buttons on narrow screens:
+ * - Row 1: platform glyph + bold domain (truncated) | Copy / Open / Hide ×
+ * - Row 2: full-width metadata (category, trackers, sender, date, source file)
+ * - Row 3: clean monospace URL (break-all)
+ * - Row 4: note snippet, when present
  * - Desktop: labeled buttons; Mobile (< 640px): compact icon buttons (text hidden via hidden sm:inline)
  */
 export default function LinkList({ links, onCopyLink, onHideLink, showSourceFile }: LinkListProps) {
@@ -69,43 +71,41 @@ export default function LinkList({ links, onCopyLink, onHideLink, showSourceFile
         const isCopied = copiedKey === key;
         const domain = getDomain(link.url);
 
-        // Build metadata parts for inline display
-        const metaParts: React.ReactNode[] = [];
-        metaParts.push(<span key="category" className="text-muted">{link.category}</span>);
-        if (showSourceFile && link.sourceFile) {
-          metaParts.push(<span key="source" className="text-muted"> · {link.sourceFile}</span>);
-        }
+        // Build metadata items (no leading separators — separators are
+        // rendered between items below so rows never start with an orphan dot).
+        const metaItems: React.ReactNode[] = [];
+        metaItems.push(<span key="category">{link.category}</span>);
         if (link.trackersStripped > 0) {
-          metaParts.push(
-            <span key="trackers" className="flex items-center gap-1">
-              <TrackerBadge count={link.trackersStripped} removedTrackers={link.removedTrackers} />
-            </span>
+          metaItems.push(
+            <TrackerBadge key="trackers" count={link.trackersStripped} removedTrackers={link.removedTrackers} />
           );
         }
         if (link.duplicate) {
-          metaParts.push(<span key="duplicate" className="text-muted"> · duplicate</span>);
+          metaItems.push(<span key="duplicate">duplicate</span>);
         }
         if (link.sender) {
-          metaParts.push(<span key="sender" className="text-muted"> · {link.sender}</span>);
+          metaItems.push(<span key="sender" className="break-words">{link.sender}</span>);
         }
         if (link.timestamp) {
-          metaParts.push(<span key="timestamp" className="text-muted"> · {link.timestamp}</span>);
+          metaItems.push(<span key="timestamp">{link.timestamp}</span>);
+        }
+        if (showSourceFile && link.sourceFile) {
+          metaItems.push(<span key="source" className="break-all">{link.sourceFile}</span>);
         }
 
         return (
           <div
             key={key}
-            className={`flex flex-col gap-2 px-4 py-3 ${index > 0 ? "border-t border-hairline" : ""}`}
+            className={`flex flex-col px-4 py-3 ${index > 0 ? "border-t border-hairline" : ""}`}
           >
-            {/* Top line: offline platform glyph + bold domain + quiet metadata */}
-            <div className="flex flex-wrap items-start gap-2">
-              <span className="inline-flex items-center gap-2 shrink-0">
+            {/* Row 1: platform glyph + bold domain | actions */}
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex min-w-0 items-center gap-2">
                 <PlatformIcon category={link.category} />
-                <span className="font-semibold text-ink">{domain}</span>
+                <span className="min-w-0 truncate font-semibold text-ink">{domain}</span>
               </span>
-              <span className="text-xs flex-1 min-w-0 break-words">{metaParts}</span>
               {/* Right actions */}
-              <div className="flex shrink-0 items-center gap-1.5 ml-auto">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => handleCopy(link)}
@@ -135,7 +135,7 @@ export default function LinkList({ links, onCopyLink, onHideLink, showSourceFile
                   type="button"
                   onClick={() => onHideLink(link)}
                   aria-label="Hide link from export"
-                  title="Hide from export"
+                  title="Hide link"
                   className={`${ICON_BUTTON} h-8 w-8 shrink-0`}
                 >
                   <X aria-hidden="true" className="h-3.5 w-3.5" />
@@ -143,20 +143,32 @@ export default function LinkList({ links, onCopyLink, onHideLink, showSourceFile
               </div>
             </div>
 
-            {/* Second line: clean URL + note */}
-            <div className="flex flex-col gap-1 pl-0">
-              <a
-                href={link.url}
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-                className="min-w-0 break-all font-mono text-sm text-url hover:text-accent focus-visible:outline-2 focus-visible:outline-accent overflow-wrap-anywhere"
-              >
-                {link.url}
-              </a>
-              {link.note && (
-                <p className="break-words text-xs text-muted">“{link.note}”</p>
-              )}
+            {/* Row 2: full-width metadata (never squeezed beside Row 1) */}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted mt-1">
+              {metaItems.map((item, itemIndex) => (
+                <Fragment key={itemIndex}>
+                  {itemIndex > 0 && (
+                    <span aria-hidden="true">·</span>
+                  )}
+                  {item}
+                </Fragment>
+              ))}
             </div>
+
+            {/* Row 3: clean URL */}
+            <a
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              className="mt-2 min-w-0 break-all font-mono text-sm text-url hover:text-accent focus-visible:outline-2 focus-visible:outline-accent overflow-wrap-anywhere"
+            >
+              {link.url}
+            </a>
+
+            {/* Row 4: note snippet */}
+            {link.note && (
+              <p className="mt-1 break-words text-xs text-muted">“{link.note}”</p>
+            )}
           </div>
         );
       })}

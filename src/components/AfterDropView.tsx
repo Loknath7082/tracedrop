@@ -20,11 +20,12 @@ const PAGE_SIZE = 50;
 const EMPTY_HIDDEN: ReadonlySet<string> = new Set<string>();
 
 const DATE_RANGE_OPTIONS: ReadonlyArray<{ value: DateRangeOption; label: string }> = [
-  { value: "all", label: "All Time" },
+  { value: "all", label: "Date: All Time" },
   { value: "7d", label: "Last 7 Days" },
   { value: "30d", label: "Last 30 Days" },
   { value: "6m", label: "Last 6 Months" },
   { value: "year", label: "This Year" },
+  { value: "custom", label: "Custom Range…" },
 ];
 
 type SortOrder = "newest" | "oldest";
@@ -41,6 +42,8 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
   const [category, setCategory] = useState<LinkCategory | "All">("All");
   const [sender, setSender] = useState<string>("All");
   const [dateRange, setDateRange] = useState<DateRangeOption>("all");
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
   const [tag, setTag] = useState<string>("All");
   const [fileInputRef, setFileInputRef] = useState<HTMLInputElement | null>(null);
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
@@ -53,7 +56,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
   const hiddenIds = hiddenState.result === result ? hiddenState.ids : EMPTY_HIDDEN;
   // Pagination is keyed to the active filter set, so changing filters resets
   // to the first page without an effect-driven setState.
-  const filterKey = `${query}\u0000${category}\u0000${includeDuplicates}\u0000${sortOrder}\u0000${sender}\u0000${dateRange}\u0000${tag}\u0000${[...hiddenIds].sort().join("\u0001")}`;
+  const filterKey = `${query}\u0000${category}\u0000${includeDuplicates}\u0000${sortOrder}\u0000${sender}\u0000${dateRange}\u0000${customStart}\u0000${customEnd}\u0000${tag}\u0000${[...hiddenIds].sort().join("\u0001")}`;
   const [paging, setPaging] = useState({ key: filterKey, count: PAGE_SIZE });
   const visibleCount = paging.key === filterKey ? paging.count : PAGE_SIZE;
 
@@ -72,9 +75,11 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
   const baseLinks = useMemo(() => {
     const list = includeDuplicates ? result.links : result.links.filter((l) => !l.duplicate);
     return list.filter(
-      (link) => !hiddenIds.has(link.canonicalKey) && matchesDateRange(link.timestampMs, dateRange),
+      (link) =>
+        !hiddenIds.has(link.canonicalKey) &&
+        matchesDateRange(link.timestampMs, dateRange, undefined, customStart, customEnd),
     );
-  }, [result.links, includeDuplicates, hiddenIds, dateRange]);
+  }, [result.links, includeDuplicates, hiddenIds, dateRange, customStart, customEnd]);
 
   // Sorted unique senders from all links (for the auto-hiding sender filter).
   const senders = useMemo(() => {
@@ -146,7 +151,8 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     query.trim() !== "" ||
     category !== "All" ||
     (showSenderFilter && sender !== "All") ||
-    dateRange !== "all" ||
+    (dateRange !== "all" && dateRange !== "custom") ||
+    (dateRange === "custom" && (customStart !== "" || customEnd !== "")) ||
     (showTagFilter && effectiveTag !== "All");
   const showSourceFile = result.sourceFiles.length > 1;
 
@@ -209,6 +215,8 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     setCategory("All");
     setSender("All");
     setDateRange("all");
+    setCustomStart("");
+    setCustomEnd("");
     setTag("All");
   };
 
@@ -351,6 +359,30 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
             ))}
           </select>
         )}
+        {dateRange === "custom" && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 text-sm text-secondary whitespace-nowrap">
+              From
+              <input
+                type="date"
+                value={customStart}
+                onChange={(event) => setCustomStart(event.target.value)}
+                aria-label="Custom range start date"
+                className={`${INPUT_BASE} min-w-0 py-2 px-3 text-sm text-ink`}
+              />
+            </label>
+            <label className="flex items-center gap-1.5 text-sm text-secondary whitespace-nowrap">
+              To
+              <input
+                type="date"
+                value={customEnd}
+                onChange={(event) => setCustomEnd(event.target.value)}
+                aria-label="Custom range end date"
+                className={`${INPUT_BASE} min-w-0 py-2 px-3 text-sm text-ink`}
+              />
+            </label>
+          </div>
+        )}
         {showSenderFilter && (
           <select
             value={sender}
@@ -358,7 +390,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
             aria-label="Filter by sender"
             className={`${INPUT_BASE} py-2 px-3 text-sm text-ink`}
           >
-            <option value="All">All Senders</option>
+            <option value="All">From: Anyone</option>
             {senders.map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
@@ -371,7 +403,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
             aria-label="Filter by tag"
             className={`${INPUT_BASE} py-2 px-3 text-sm text-ink`}
           >
-            <option value="All">All Tags</option>
+            <option value="All">Hashtag: All</option>
             {tagsWithCounts.map(([t, count]) => (
               <option key={t} value={t}>#{t} ({count})</option>
             ))}

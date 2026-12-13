@@ -33,19 +33,39 @@ export function applyStoredTheme(): void {
 
 export function useTheme(): { theme: Theme; toggleTheme: () => void } {
   const [theme, setTheme] = useState<Theme>(() => readStoredTheme() ?? preferredTheme());
+  // A stored value means the user manually picked a theme; until then the theme
+  // follows the OS preference live instead of being frozen on first load.
+  const [hasManualOverride, setHasManualOverride] = useState<boolean>(
+    () => readStoredTheme() !== null,
+  );
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
+  }, [theme]);
+
+  useEffect(() => {
+    if (hasManualOverride) return;
+    if (!window.matchMedia) return;
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleChange = (event: MediaQueryListEvent) => {
+      setTheme(event.matches ? "dark" : "light");
+    };
+    mediaQuery.addEventListener("change", handleChange);
+    return () => {
+      mediaQuery.removeEventListener("change", handleChange);
+    };
+  }, [hasManualOverride]);
+
+  const toggleTheme = useCallback(() => {
+    const next: Theme = theme === "dark" ? "light" : "dark";
+    setHasManualOverride(true);
     try {
-      window.localStorage.setItem(STORAGE_KEY, theme);
+      window.localStorage.setItem(STORAGE_KEY, next);
     } catch {
       // Persistence is best-effort; the toggle still works for this session.
     }
+    setTheme(next);
   }, [theme]);
-
-  const toggleTheme = useCallback(() => {
-    setTheme((current) => (current === "dark" ? "light" : "dark"));
-  }, []);
 
   return { theme, toggleTheme };
 }

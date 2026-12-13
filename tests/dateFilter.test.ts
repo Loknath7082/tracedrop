@@ -50,3 +50,44 @@ describe("matchesDateRange — calendar year", () => {
     expect(matchesDateRange(undefined, "year", NOW)).toBe(false);
   });
 });
+
+describe("matchesDateRange — custom range", () => {
+  const START = "2026-06-01";
+  const END = "2026-06-10";
+  const at = (year: number, monthIndex: number, day: number, ...time: number[]) =>
+    new Date(year, monthIndex, day, ...time).getTime();
+
+  it("includes timestamps on both local bounds (start-of-day through end-of-day)", () => {
+    expect(matchesDateRange(at(2026, 5, 1, 0, 0, 0, 0), "custom", NOW, START, END)).toBe(true);
+    expect(matchesDateRange(at(2026, 5, 10, 23, 59, 59, 999), "custom", NOW, START, END)).toBe(true);
+    expect(matchesDateRange(at(2026, 5, 5, 12, 0, 0), "custom", NOW, START, END)).toBe(true);
+  });
+
+  it("excludes timestamps just outside both bounds", () => {
+    expect(matchesDateRange(at(2026, 4, 31, 23, 59, 59, 999), "custom", NOW, START, END)).toBe(false);
+    expect(matchesDateRange(at(2026, 5, 11, 0, 0, 0, 0), "custom", NOW, START, END)).toBe(false);
+  });
+
+  it("supports a start-only bound", () => {
+    expect(matchesDateRange(at(2026, 5, 1, 0, 0, 0, 0), "custom", NOW, START, "")).toBe(true);
+    expect(matchesDateRange(at(2030, 0, 1, 0, 0, 0), "custom", NOW, START)).toBe(true);
+    expect(matchesDateRange(at(2026, 4, 31, 23, 59, 59), "custom", NOW, START, "")).toBe(false);
+  });
+
+  it("supports an end-only bound", () => {
+    expect(matchesDateRange(at(2026, 5, 10, 23, 59, 59, 999), "custom", NOW, "", END)).toBe(true);
+    expect(matchesDateRange(at(2020, 0, 1, 0, 0, 0), "custom", NOW, undefined, END)).toBe(true);
+    expect(matchesDateRange(at(2026, 5, 11, 0, 0, 0, 0), "custom", NOW, "", END)).toBe(false);
+  });
+
+  it("matches all links when both bounds are empty", () => {
+    expect(matchesDateRange(at(2026, 5, 5, 12, 0, 0), "custom", NOW, "", "")).toBe(true);
+    expect(matchesDateRange(at(2026, 5, 5, 12, 0, 0), "custom", NOW)).toBe(true);
+  });
+
+  it("excludes undated links when at least one bound is set", () => {
+    expect(matchesDateRange(undefined, "custom", NOW, START, END)).toBe(false);
+    expect(matchesDateRange(undefined, "custom", NOW, START, "")).toBe(false);
+    expect(matchesDateRange(undefined, "custom", NOW, "", END)).toBe(false);
+  });
+});
