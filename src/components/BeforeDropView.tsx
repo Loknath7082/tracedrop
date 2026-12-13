@@ -178,7 +178,7 @@ export default function BeforeDropView({
               disabled={isParsing}
               onClick={() => setText(SAMPLE_CHAT_TEXT)}
             >
-              Fill with sample text
+              Load example chat
             </button>
           </div>
           {pasteError && (
@@ -209,16 +209,18 @@ export default function BeforeDropView({
         </div>
       )}
 
-      <div className="mt-4 text-center">
-        <button
-          type="button"
-          onClick={onTrySample}
-          disabled={isParsing}
-          className={`${SECONDARY_BUTTON} px-4 py-2 text-sm`}
-        >
-          Try with a sample chat →
-        </button>
-      </div>
+      {tab !== "text" && (
+        <div className="mt-4 text-center">
+          <button
+            type="button"
+            onClick={onTrySample}
+            disabled={isParsing}
+            className={`${SECONDARY_BUTTON} px-4 py-2 text-sm`}
+          >
+            Try an example chat →
+          </button>
+        </div>
+      )}
 
       <div className={`${CARD} mt-4`}>
         <button

@@ -154,6 +154,14 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
     (dateRange !== "all" && dateRange !== "custom") ||
     (dateRange === "custom" && (customStart !== "" || customEnd !== "")) ||
     (showTagFilter && effectiveTag !== "All");
+  const copyLabel =
+    filtered.length === 0
+      ? "Copy 0 Links"
+      : category !== "All"
+        ? `Copy ${filtered.length} ${category} Link${filtered.length === 1 ? "" : "s"}`
+        : hasActiveFilters
+          ? `Copy ${filtered.length} Filtered Link${filtered.length === 1 ? "" : "s"}`
+          : `Copy All ${filtered.length} Link${filtered.length === 1 ? "" : "s"}`;
   const showSourceFile = result.sourceFiles.length > 1;
 
   const hideLink = (link: ExtractedLink) => {
@@ -313,7 +321,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
             className={`${PRIMARY_BUTTON} px-3 py-1.5 text-xs`}
           >
             <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
-            Copy {filtered.length} {filtered.length === 1 ? "Link" : "Links"}
+            {copyLabel}
           </button>
         </div>
       </div>
@@ -460,6 +468,23 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
 
       <div className="mt-4">
         <CategoryPills counts={counts} total={baseLinks.length} active={category} onSelect={setCategory} />
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted">
+          {hasActiveFilters
+            ? `Showing ${filtered.length} of ${baseLinks.length} links`
+            : `Showing ${filtered.length} link${filtered.length === 1 ? "" : "s"}`}
+        </p>
+        <button
+          type="button"
+          onClick={handleCopyAll}
+          disabled={filtered.length === 0}
+          className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs`}
+        >
+          <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
+          {copyLabel}
+        </button>
       </div>
 
       {hiddenIds.size > 0 && (
