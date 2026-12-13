@@ -54,6 +54,8 @@
   - Verification status: PASS — all 4 commands exit 0 (`npx tsc --noEmit`, `npm run lint`, `npm run test` 300/300 across 11 files, `npm run build`).
 - [x] **M15.3 — Distinct size/type error messages & dismissible top error banner.** `validateChatFile` in `useChatParser.ts` checks file size (50 MB max) before extension; oversized files show `File is too large (max 50 MB). Export without media in WhatsApp or Telegram.`; unsupported extensions show `Unsupported file type. Use WhatsApp (.txt, .zip) or Telegram (.json, .html).`; new `clearError` callback exposed from hook; error banner moved above dropzone card (right below Upload File / Paste Messages tabs) with `role="alert"`, red tint (`border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300`), accessible close button (`aria-label="Dismiss error"`), no auto-dismiss; starting new upload/paste clears prior error via `onClearError`; 300 tests pass.
   - Verification status: PASS — all 4 commands exit 0 (`npx tsc --noEmit`, `npm run lint`, `npm run test` 300/300 across 11 files, `npm run build`).
+- [x] **M15.4 — Semgrep SAST in GitHub Actions CI.** Added a parallel `semgrep` job to `.github/workflows/ci.yml` using the official `semgrep/semgrep` container image with `p/typescript`, `p/react`, and `p/security-audit` rule packs scanning `src/` and `public/`; runs automatically on every push and PR to `main` with zero external API tokens required.
+  - Verification status: PASS — Semgrep SAST runs automatically on every push/PR in GitHub Actions.
 
 ## Decisions & Gotchas Log
 

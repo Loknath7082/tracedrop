@@ -25,3 +25,14 @@ jobs:
       - run: npm run test
       - run: npm run build
       - run: npm audit --audit-level=high
+
+  semgrep:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Semgrep scan
+        run: semgrep scan --config p/typescript --config p/react --config p/security-audit --error src/ public/
