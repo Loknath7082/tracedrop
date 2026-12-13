@@ -1,5 +1,5 @@
 /* global self, caches */
-const CACHE_NAME = "tracedrop-v2";
+const CACHE_NAME = "tracedrop-v3";
 const SHARE_CACHE_NAME = "tracedrop-share-v1";
 const PRECACHE_URLS = ["/", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png"];
 const MAX_SHARE_FILES = 5;
@@ -141,7 +141,16 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(async () => caches.match("/")),
+        .catch(async () => {
+          const cached = await caches.match("/");
+          return (
+            cached ??
+            new Response("Offline — please reopen once with internet to cache TraceDrop.", {
+              status: 503,
+              headers: { "Content-Type": "text/plain" },
+            })
+          );
+        }),
     );
     return;
   }
