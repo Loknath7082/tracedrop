@@ -329,9 +329,12 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
         )}
       </div>
 
-      {/* 2) Subtle total summary directly above the stat cards */}
-      <p className="mt-4 text-xs text-muted">
-        Total links in this chat: {result.stats.uniqueLinks + result.stats.duplicatesSkipped}
+      {/* 2) Single-line total summary directly above the stat cards */}
+      <p className="mt-4 text-sm font-medium text-secondary">
+        Total links in this chat:{" "}
+        <span className="font-semibold tabular-nums text-ink">
+          {result.stats.uniqueLinks + result.stats.duplicatesSkipped}
+        </span>
       </p>
 
       {/* 3) The 4 stat cards */}
