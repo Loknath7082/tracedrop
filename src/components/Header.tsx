@@ -1,4 +1,4 @@
-import { ArrowLeft, Moon, Sun } from "lucide-react";
+import { ArrowLeft, Download, Moon, Sun } from "lucide-react";
 import { APP_NAME } from "../core/constants";
 import type { Theme } from "../hooks/useTheme";
 import { ICON_BUTTON } from "./classes";
@@ -8,9 +8,19 @@ interface HeaderProps {
   onToggleTheme: () => void;
   showBack: boolean;
   onBack: () => void;
+  /** Home screen only, and only while the browser has offered an install prompt. */
+  showInstall?: boolean;
+  onInstall?: () => void;
 }
 
-export default function Header({ theme, onToggleTheme, showBack, onBack }: HeaderProps) {
+export default function Header({
+  theme,
+  onToggleTheme,
+  showBack,
+  onBack,
+  showInstall = false,
+  onInstall,
+}: HeaderProps) {
   return (
     <header className="border-b border-hairline bg-card">
       <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-2 px-4 py-3">
@@ -30,8 +40,20 @@ export default function Header({ theme, onToggleTheme, showBack, onBack }: Heade
           </button>
         </div>
 
-        {/* Right group: ← Back button (shown on Results view) placed cleanly right next to the Light/Dark theme toggle */}
+        {/* Right group: Install (Home only) + ← Back (Results only), left of the Light/Dark toggle */}
         <div className="flex shrink-0 items-center gap-2">
+          {showInstall && (
+            <button
+              type="button"
+              onClick={onInstall}
+              aria-label="Install TraceDrop app"
+              title="Install TraceDrop"
+              className="inline-flex shrink-0 items-center gap-1.5 border border-hairline bg-card px-2.5 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-accent rounded-full"
+            >
+              <Download aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+              Install
+            </button>
+          )}
           {showBack && (
             <button
               type="button"

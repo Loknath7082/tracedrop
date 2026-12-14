@@ -316,94 +316,93 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-ink">{sourceDisplay}</p>
-          {sourceFilenames && (
-            <p className="mt-0.5 font-mono text-[11px] uppercase tracking-wider text-muted">{sourceFilenames}</p>
-          )}
-          {!sourceFilenames && (
-            <p className="mt-0.5 font-mono text-[11px] uppercase tracking-wider text-muted">
-              Processed offline · Your data stays on your device
-            </p>
-          )}
-        </div>
-        <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            {!isSample && (
-              <button
-                type="button"
-                onClick={openAddFilesPicker}
-                className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs gap-1.5 flex-1 sm:flex-none flex items-center justify-center`}
-              >
-                <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-                Add Chat
-              </button>
-            )}
-            <input
-              ref={setFileInputRef}
-              type="file"
-              accept=".txt,.zip,.json,.html"
-              multiple
-              className="hidden"
-              aria-label="Choose one or more WhatsApp (.txt, .zip) or Telegram (.json, .html) exports to merge"
-              onChange={handleAddFilesChange}
-            />
-            <div ref={downloadMenuRef} className="relative flex-1 sm:flex-none">
-              <button
-                ref={downloadButtonRef}
-                type="button"
-                onClick={() => setDownloadOpen((open) => !open)}
-                disabled={filtered.length === 0}
-                aria-expanded={downloadOpen}
-                aria-haspopup="menu"
-                aria-controls="download-menu"
-                className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs w-full sm:w-auto flex items-center justify-center gap-1.5`}
-              >
-                <Download aria-hidden="true" className="h-3.5 w-3.5" />
-                Download
-                <ChevronDown
-                  aria-hidden="true"
-                  className={`h-3.5 w-3.5 transition-transform ${downloadOpen ? "rotate-180" : ""}`}
-                />
-              </button>
-              {downloadOpen && (
-                <div
-                  id="download-menu"
-                  role="menu"
-                  aria-label="Download links"
-                  className={`${CARD} absolute left-0 sm:left-auto sm:right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] p-1.5`}
-                >
-                  {downloadOptions.map((option) => (
-                    <button
-                      key={option.label}
-                      type="button"
-                      role="menuitem"
-                      onClick={option.onSelect}
-                      className="flex w-full min-w-0 flex-col items-start gap-0.5 rounded-lg px-3 py-2 text-left transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
-                    >
-                      <span className="w-full truncate text-sm font-bold text-ink">{option.label}</span>
-                      <span className="w-full truncate text-xs text-muted">{option.subtitle}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleCopyAll}
-            disabled={filtered.length === 0}
-            className={`${PRIMARY_BUTTON} px-3 py-1.5 text-xs w-full sm:w-auto justify-center`}
-          >
-            <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
-            {copyLabel}
-          </button>
-        </div>
+      {/* 1) File title + offline privacy note */}
+      <div className="min-w-0">
+        <p className="truncate text-sm font-medium text-ink">{sourceDisplay}</p>
+        <p className="mt-0.5 font-mono text-[11px] uppercase tracking-wider text-muted">
+          Processed offline · Your data stays on your device
+        </p>
+        {sourceFilenames && (
+          <p className="mt-0.5 truncate font-mono text-[11px] uppercase tracking-wider text-muted">
+            {sourceFilenames}
+          </p>
+        )}
       </div>
 
-      <div className="mt-5">
+      {/* 2) Single-line total summary directly above the stat cards */}
+      <p className="mt-4 text-sm font-medium text-secondary">
+        Total links in this chat:{" "}
+        <span className="font-semibold tabular-nums text-ink">
+          {result.stats.uniqueLinks + result.stats.duplicatesSkipped}
+        </span>
+      </p>
+
+      {/* 3) The 4 stat cards */}
+      <div className="mt-2">
         <StatCards stats={result.stats} />
+      </div>
+
+      {/* 4) Action row: Add Chat + Download evenly side-by-side (Copy lives by the link list) */}
+      <div className={isSample ? "mt-4" : "mt-4 grid grid-cols-2 gap-2"}>
+        {!isSample && (
+          <button
+            type="button"
+            onClick={openAddFilesPicker}
+            className={`${SECONDARY_BUTTON} min-w-0 px-3 py-1.5 text-xs gap-1.5`}
+          >
+            <Plus aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            Add Chat
+          </button>
+        )}
+        <input
+          ref={setFileInputRef}
+          type="file"
+          accept=".txt,.zip,.json,.html"
+          multiple
+          className="hidden"
+          aria-label="Choose one or more WhatsApp (.txt, .zip) or Telegram (.json, .html) exports to merge"
+          onChange={handleAddFilesChange}
+        />
+        <div ref={downloadMenuRef} className="relative min-w-0">
+          <button
+            ref={downloadButtonRef}
+            type="button"
+            onClick={() => setDownloadOpen((open) => !open)}
+            disabled={filtered.length === 0}
+            aria-expanded={downloadOpen}
+            aria-haspopup="menu"
+            aria-controls="download-menu"
+            className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs w-full gap-1.5`}
+          >
+            <Download aria-hidden="true" className="h-3.5 w-3.5" />
+            Download
+            <ChevronDown
+              aria-hidden="true"
+              className={`h-3.5 w-3.5 transition-transform ${downloadOpen ? "rotate-180" : ""}`}
+            />
+          </button>
+          {downloadOpen && (
+            <div
+              id="download-menu"
+              role="menu"
+              aria-label="Download links"
+              className={`${CARD} absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] p-1.5`}
+            >
+              {downloadOptions.map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  role="menuitem"
+                  onClick={option.onSelect}
+                  className="flex w-full min-w-0 flex-col items-start gap-0.5 rounded-lg px-3 py-2 text-left transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  <span className="w-full truncate text-sm font-bold text-ink">{option.label}</span>
+                  <span className="w-full truncate text-xs text-muted">{option.subtitle}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -546,7 +545,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
         <CategoryPills counts={counts} total={preCategoryLinks.length} active={category} onSelect={setCategory} />
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-muted">
           {hasActiveFilters
             ? `Showing ${filtered.length} of ${baseLinks.length} links`
@@ -556,7 +555,7 @@ export default function AfterDropView({ result, onAddFiles, onToast }: AfterDrop
           type="button"
           onClick={handleCopyAll}
           disabled={filtered.length === 0}
-          className={`${SECONDARY_BUTTON} px-3 py-1.5 text-xs`}
+          className={`${PRIMARY_BUTTON} w-full px-3 py-1.5 text-xs sm:w-auto`}
         >
           <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
           {copyLabel}
