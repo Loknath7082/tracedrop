@@ -36,6 +36,22 @@
       "purpose": "maskable"
     }
   ],
+  "screenshots": [
+    {
+      "src": "/screenshot-desktop.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "TraceDrop desktop chat link extractor"
+    },
+    {
+      "src": "/screenshot-mobile.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "TraceDrop mobile chat link extractor"
+    }
+  ],
   "share_target": {
     "action": "/share-target",
     "method": "POST",
