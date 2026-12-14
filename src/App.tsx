@@ -5,6 +5,7 @@ import Header from "./components/Header";
 import Toast, { type ToastAction } from "./components/Toast";
 import { SAMPLE_CHAT_NAME, SAMPLE_CHAT_TEXT } from "./core/sampleChat";
 import { useChatParser } from "./hooks/useChatParser";
+import { useInstallPrompt } from "./hooks/useInstallPrompt";
 import { useTheme } from "./hooks/useTheme";
 
 const TOAST_MS = 2400;
@@ -16,6 +17,7 @@ interface ToastState {
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
+  const { canInstall, promptInstall } = useInstallPrompt();
   const { parseText, addFiles, reset, clearError, isParsing, result, error } = useChatParser();
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -101,6 +103,8 @@ export default function App() {
         onToggleTheme={toggleTheme}
         showBack={showBack}
         onBack={handleBack}
+        showInstall={canInstall && !showBack}
+        onInstall={promptInstall}
       />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:py-12" aria-busy={isParsing}>
         {result ? (
