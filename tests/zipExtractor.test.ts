@@ -19,10 +19,10 @@ describe("zipExtractor — happy path", () => {
 });
 
 describe("zipExtractor — Zip Bomb guard (security control #3)", () => {
-  it("rejects archives with more than 5 chat files", async () => {
+  it("rejects archives with more than 25 chat files", async () => {
     const files: Record<string, string> = {};
-    for (let i = 1; i <= 6; i++) files[`chat${i}.txt`] = `content ${i}`;
-    await expect(extractTextsFromZip(await makeZip(files))).rejects.toThrow(/6 chat files/);
+    for (let i = 1; i <= 26; i++) files[`chat${i}.txt`] = `content ${i}`;
+    await expect(extractTextsFromZip(await makeZip(files))).rejects.toThrow(/26 chat files/);
   });
 
   it("rejects archives whose uncompressed .txt size exceeds 50 MB", async () => {

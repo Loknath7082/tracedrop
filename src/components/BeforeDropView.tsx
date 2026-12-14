@@ -169,7 +169,7 @@ export default function BeforeDropView({
             onChange={handleFileChange}
           />
           <p className="mt-4 text-center font-mono text-[11px] uppercase tracking-wider text-secondary">
-            Up to 5 files (50 MB max) · Free &amp; Private
+            Up to 25 files (50 MB max) · Free &amp; Private
           </p>
         </div>
       ) : (
@@ -296,6 +296,9 @@ export default function BeforeDropView({
               <p className="mt-2 text-xs text-secondary">
                 Mac users: download Telegram Desktop from desktop.telegram.org (the Mac App Store
                 version hides Export).
+              </p>
+              <p className="mt-3 text-xs text-muted">
+                Exporting a chat is private — WhatsApp and Telegram never notify anyone.
               </p>
             </div>
           </div>

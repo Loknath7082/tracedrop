@@ -14,7 +14,7 @@ import { stripBidiControls } from "./textUtils";
  *     with immediate abort when limit exceeded (prevents lying metadata DoS).
  */
 
-export const MAX_CHAT_FILES = 5;
+export const MAX_CHAT_FILES = 25;
 export const MAX_TOTAL_BYTES = 50 * 1024 * 1024; // 50 MB
 
 export interface ZipTextFile {

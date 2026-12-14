@@ -248,13 +248,13 @@ describe("Security: Parser DoS Resistance", () => {
 });
 
 describe("Security: Combined Zip Guard Across Multiple Files", () => {
-  it("rejects >5 total .txt sources across multiple zips", async () => {
+  it("rejects >25 total .txt sources across multiple zips", async () => {
     const zipMany = new JSZip();
-    for (let i = 1; i <= 6; i++) {
+    for (let i = 1; i <= 26; i++) {
       zipMany.file(`chat${i}.txt`, "content");
     }
     const manyBuffer = await zipMany.generateAsync({ type: "arraybuffer" });
-    await expect(extractTextsFromZip(manyBuffer)).rejects.toThrow(/maximum 5 allowed|6 chat files/);
+    await expect(extractTextsFromZip(manyBuffer)).rejects.toThrow(/maximum 25 allowed|26 chat files/);
   });
 
   it("rejects combined uncompressed size >50 MB across multiple files (caught by metadata or streaming guard)", async () => {
@@ -391,7 +391,7 @@ describe("Security M5: Telegram HTML adversarial", () => {
 describe("Security M5: Combined guard across mixed formats", () => {
   it("zip with mixed .txt/.json/.html entries counts toward MAX_CHAT_FILES", async () => {
     const zip = new JSZip();
-    for (let i = 1; i <= 6; i++) {
+    for (let i = 1; i <= 26; i++) {
       if (i <= 2) zip.file(`chat${i}.txt`, "x");
       else if (i <= 4) zip.file(`export${i}.json`, "{}");
       else zip.file(`messages${i}.html`, "<html></html>");
@@ -418,8 +418,8 @@ describe("Security M5: Combined guard across mixed formats", () => {
     await expect(extractTextsFromZip(buf)).rejects.toThrow(/No chat file/);
   });
 
-  it("MAX_CHAT_FILES constant is 5", () => {
-    expect(MAX_CHAT_FILES).toBe(5);
+  it("MAX_CHAT_FILES constant is 25", () => {
+    expect(MAX_CHAT_FILES).toBe(25);
   });
 });
 
