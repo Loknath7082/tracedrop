@@ -47,11 +47,11 @@ export default function Header({
               type="button"
               onClick={onInstall}
               aria-label="Install TraceDrop app"
-              title="Install TraceDrop"
+              title="Install TraceDrop as an offline app"
               className="inline-flex shrink-0 items-center gap-1.5 border border-hairline bg-card px-2.5 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-accent rounded-full"
             >
               <Download aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-              Install
+              Install App
             </button>
           )}
           {showBack && (
